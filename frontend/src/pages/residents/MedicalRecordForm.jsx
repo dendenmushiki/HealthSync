@@ -25,10 +25,17 @@ import {
   listResidentMedicalRecords,
   updateResidentMedicalRecord
 } from '../../services/api/residentMedicalRecordService';
+import { getChildHealthRecord, updateChildHealthRecord } from '../../services/api/childHealthService';
 import { calculateAge as getResidentAge, formatResidentName } from '../../utils/residentUtils';
 import { formatDateOnly, getLocalDateInputValue, getLocalTimeInputValue, toDateInputValue } from '../../utils/dateUtils';
 import { getProfilePhotoUrl } from '../../utils/profilePhoto';
 import { medicalRecordForms } from './medicalRecordFormConfig';
+import {
+  getLegacyChildPreservedFields,
+  LEGACY_CHILD_EDITABLE_FIELDS,
+  legacyChildFormToPayload,
+  legacyChildRecordToForm,
+} from './legacyRecordFormAdapter';
 
 const emptyDate = () => getLocalDateInputValue();
 const calculateAge = (birthdate) => {
@@ -173,12 +180,16 @@ const MedicalRecordForm = ({ recordType, resident }) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedRecordId = searchParams.get('recordId');
+  const isLegacyChild = recordType === 'child' && searchParams.get('sourceTable') === 'child_health_records';
   const config = medicalRecordForms[recordType];
   const recordNoun = config.title.replace(/ Record$/, '').toLowerCase();
   const [records, setRecords] = useState([]);
   const [form, setForm] = useState(() => blankData(config));
   const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [legacyLoading, setLegacyLoading] = useState(false);
+  const [legacyRetry, setLegacyRetry] = useState(0);
+  const [legacyRecord, setLegacyRecord] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -203,6 +214,7 @@ const MedicalRecordForm = ({ recordType, resident }) => {
   useEffect(() => {
     setForm(defaultForm);
     setEditingId(null);
+    setLegacyRecord(null);
     baselineRef.current = JSON.stringify(defaultForm);
   }, [config, defaultForm]);
 
@@ -220,16 +232,24 @@ const MedicalRecordForm = ({ recordType, resident }) => {
     }
   }, [recordType, resident.resident_id]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    if (isLegacyChild) {
+      setLoading(false);
+      return;
+    }
+    refresh();
+  }, [isLegacyChild, refresh]);
 
   const setField = (name, value) => setForm((current) => ({ ...current, [name]: value }));
   const resetForm = useCallback(() => {
     setForm(defaultForm);
     baselineRef.current = JSON.stringify(defaultForm);
     setEditingId(null);
-    if (requestedRecordId) {
+    setLegacyRecord(null);
+    if (requestedRecordId || searchParams.has('sourceTable')) {
       const next = new URLSearchParams(searchParams);
       next.delete('recordId');
+      next.delete('sourceTable');
       setSearchParams(next, { replace: true });
     }
     setError('');
@@ -276,15 +296,19 @@ const MedicalRecordForm = ({ recordType, resident }) => {
     setMessage('');
     try {
       const result = editingId
-        ? await updateResidentMedicalRecord(resident.resident_id, recordType, editingId, form)
+        ? isLegacyChild && legacyRecord
+          ? await updateChildHealthRecord(editingId, legacyChildFormToPayload(form, legacyRecord))
+          : await updateResidentMedicalRecord(resident.resident_id, recordType, editingId, form)
         : await createResidentMedicalRecord(resident.resident_id, recordType, form);
       if (!result?.success) throw new Error(result?.message || 'Unable to save record.');
       setForm(defaultForm);
       baselineRef.current = JSON.stringify(defaultForm);
       setEditingId(null);
-      if (requestedRecordId) {
+      setLegacyRecord(null);
+      if (requestedRecordId || searchParams.has('sourceTable')) {
         const next = new URLSearchParams(searchParams);
         next.delete('recordId');
+        next.delete('sourceTable');
         setSearchParams(next, { replace: true });
       }
       setMessage(result.offline
@@ -299,7 +323,9 @@ const MedicalRecordForm = ({ recordType, resident }) => {
   };
 
   const loadRecord = useCallback((record) => {
-    const saved = record.record_data || {};
+    const saved = isLegacyChild
+      ? legacyChildRecordToForm(record, defaultForm)
+      : record.record_data || {};
     const liveDemographics = Object.fromEntries(config.demographics
       .filter((item) => item.type === 'resident')
       .map((item) => [item.name, residentValue(item, resident)]));
@@ -307,16 +333,36 @@ const MedicalRecordForm = ({ recordType, resident }) => {
     setForm(nextForm);
     baselineRef.current = JSON.stringify(nextForm);
     setEditingId(record.id);
+    setLegacyRecord(isLegacyChild ? record : null);
     setError('');
     setMessage('');
-  }, [defaultForm, resident, config]);
+  }, [defaultForm, isLegacyChild, resident, config]);
 
   useEffect(() => {
-    if (!requestedRecordId || loading) return;
+    if (!requestedRecordId || loading || isLegacyChild) return;
     const requestedRecord = records.find((item) => String(item.id) === requestedRecordId);
     if (requestedRecord) loadRecord(requestedRecord);
     else if (!error) setError(`The requested ${recordNoun} record was not found.`);
-  }, [error, loadRecord, loading, records, requestedRecordId, recordNoun]);
+  }, [error, isLegacyChild, loadRecord, loading, records, requestedRecordId, recordNoun]);
+
+  useEffect(() => {
+    if (!isLegacyChild || !requestedRecordId) return undefined;
+    let active = true;
+    setLegacyLoading(true);
+    setError('');
+    getChildHealthRecord(requestedRecordId).then((response) => {
+      if (!response?.success || !response.data) throw new Error(response?.message || 'Unable to load the legacy child record.');
+      if (String(response.data.resident_id) !== String(resident.resident_id)) {
+        throw new Error('The requested child record belongs to a different resident.');
+      }
+      if (active) loadRecord(response.data);
+    }).catch((loadError) => {
+      if (active) setError(loadError.response?.data?.message || loadError.message || 'Unable to load the legacy child record.');
+    }).finally(() => {
+      if (active) setLegacyLoading(false);
+    });
+    return () => { active = false; };
+  }, [isLegacyChild, legacyRetry, loadRecord, requestedRecordId, resident.resident_id]);
 
   const profileFields = config.demographics.filter((item) => item.type === 'resident');
   const editableDemographics = config.demographics.filter((item) => item.type !== 'resident');
@@ -363,7 +409,7 @@ const MedicalRecordForm = ({ recordType, resident }) => {
     }
   };
 
-  if (loading) return <div className="clinical-loading" aria-busy="true" aria-label={`Loading ${config.title.toLowerCase()} records`}><span /><span /><span /></div>;
+  if (loading || legacyLoading) return <div className="clinical-loading" aria-busy="true" aria-label={`Loading ${config.title.toLowerCase()} records`}><span /><span /><span /></div>;
 
   const patientAge = getResidentAge(resident.birthdate);
   const patientGender = resident.sex
@@ -371,8 +417,14 @@ const MedicalRecordForm = ({ recordType, resident }) => {
     : 'Gender not recorded';
 
   return <div className="clinical-record-workspace medical-record-workspace">
-    {error && <div className="clinical-error-banner" role="alert"><span aria-hidden="true">!</span>{error}<button type="button" onClick={refresh}>Try again</button></div>}
+    {error && <div className="clinical-error-banner" role="alert"><span aria-hidden="true">!</span>{error}<button type="button" onClick={() => isLegacyChild ? setLegacyRetry((current) => current + 1) : refresh()}>Try again</button></div>}
     {message && <div className="clinical-success-banner" role="status">{message}</div>}
+    {isLegacyChild && legacyRecord && <section className="clinical-card clinical-card-full clinical-legacy-context" aria-label="Legacy record information">
+      <div className="clinical-section-body">
+        <p>This older child record is being edited in the current form. Details that the legacy record does not support remain unchanged.</p>
+        {getLegacyChildPreservedFields(legacyRecord).map(([label, value]) => <p key={label}><strong>{label}:</strong> {value}</p>)}
+      </div>
+    </section>}
 
     <div className="clinical-patient-banner">
       <div className="clinical-patient-avatar">{resident.profile_photo ? <img src={getProfilePhotoUrl(resident.profile_photo)} alt="" /> : <span>{`${resident.first_name?.charAt(0) || ''}${resident.last_name?.charAt(0) || ''}`.toUpperCase()}</span>}</div>
@@ -418,7 +470,7 @@ const MedicalRecordForm = ({ recordType, resident }) => {
             <div className="clinical-section-body">
               {sectionGroups(section).map((group) => <div key={group.title || section.title}>
                 {group.title && <div className="clinical-subgroup-heading"><h3>{group.title}</h3></div>}
-                <div className="clinical-form-grid">{group.fields.map((field) => <MedicalField key={field.name} field={field} value={form[field.name]} onChange={(value) => setField(field.name, value)} disabled={saving} />)}</div>
+                <div className="clinical-form-grid">{group.fields.map((field) => <MedicalField key={field.name} field={field} value={form[field.name]} onChange={(value) => setField(field.name, value)} disabled={saving || (isLegacyChild && !LEGACY_CHILD_EDITABLE_FIELDS.has(field.name))} />)}</div>
               </div>)}
             </div>
           </section>;

@@ -75,8 +75,8 @@ const buildRecordPath = (item) => {
 };
 
 const buildEditPath = (item) => {
-  if (item.source_table === 'health_records') return `/residents/${item.resident_id}/clinical-records-legacy?recordId=${item.record_id}`;
-  if (item.source_table === 'child_health_records') return `/residents/${item.resident_id}/child-health-records-legacy?recordId=${item.record_id}`;
+  if (item.source_table === 'health_records') return `/residents/${item.resident_id}/medical-records/clinical?recordId=${item.record_id}&sourceTable=health_records`;
+  if (item.source_table === 'child_health_records') return `/residents/${item.resident_id}/medical-records/child?recordId=${item.record_id}&sourceTable=child_health_records`;
   const type = SOURCE_TYPES[item.source_table] || item.record_type || 'clinical';
   return `/residents/${item.resident_id}/medical-records/${type}?recordId=${item.record_id}`;
 };

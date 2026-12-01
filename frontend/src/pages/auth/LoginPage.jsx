@@ -8,6 +8,34 @@ import TermsPrivacyModal from './TermsPrivacyModal';
 import { useLoginTransition } from '../../components/auth/LoginTransitionContext';
 import { preloadLoginImages } from '../../components/auth/LoginLoadingScreen';
 
+const INVALID_CREDENTIALS_MESSAGE = 'Incorrect username, email, or password.';
+const SERVER_UNAVAILABLE_MESSAGE = "We couldn't reach the server. Check your internet connection and try again.";
+const DEVICE_APPROVAL_MESSAGE = 'Admin approval required. Your account is pending verification by an administrator.';
+
+const getLoginErrorMessage = (error) => {
+  const status = Number(error?.response?.status);
+  const responseData = error?.response?.data;
+  const errorCode = String(responseData?.errorCode || error?.errorCode || '').toUpperCase();
+  const message = String(responseData?.message || error?.message || (typeof error === 'string' ? error : ''));
+
+  if (errorCode === 'DEVICE_ENROLLMENT_REQUIRED') return DEVICE_APPROVAL_MESSAGE;
+  if (errorCode === 'DEVICE_REVOKED') return 'This device is no longer authorized. Contact an administrator for help.';
+  if (errorCode === 'DEVICE_MISMATCH' || errorCode === 'INVALID_DEVICE') {
+    return 'This device could not be verified. Contact an administrator for help.';
+  }
+  if (errorCode === 'ACCOUNT_LOCKED') return 'This account is temporarily locked. Try again later or contact an administrator.';
+  if (errorCode === 'TEMP_PASSWORD_EXPIRED') return 'Your temporary password has expired. Contact an administrator for a new one.';
+  if (status === 401 || /invalid credentials/i.test(message)) return INVALID_CREDENTIALS_MESSAGE;
+  if (status >= 500 || (!error?.response && (
+    error?.isAxiosError || error?.request || /network error|failed to fetch|timeout|timed out/i.test(message)
+  ))) {
+    return SERVER_UNAVAILABLE_MESSAGE;
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return SERVER_UNAVAILABLE_MESSAGE;
+
+  return getFriendlyError(error);
+};
+
 const LoginPage = () => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -65,11 +93,10 @@ const LoginPage = () => {
         }
         navigate(destination, { replace: true });
       } else {
-        setError(getFriendlyError(resp.message || 'Invalid credentials'));
+        setError(getLoginErrorMessage(resp));
       }
     } catch (err) {
-      console.error('Unable to sign in.', err);
-      setError(err);
+      setError(getLoginErrorMessage(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -159,7 +186,7 @@ const LoginPage = () => {
                 {location.state.message}
               </div>
             )}
-            {error && <StatusBanner id="login-error" error={error} compact />}
+            {error && <StatusBanner id="login-error" message={error} compact />}
             <form onSubmit={handleSubmit} className="login-form" aria-labelledby="login-form-label">
               <div className="login-field">
                 <label className="form-label" htmlFor="username">Username or email address</label>

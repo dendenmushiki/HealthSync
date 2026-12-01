@@ -89,6 +89,36 @@ test('formats other sex values in the health record document title case', async 
   expect(await screen.findByText('Others')).toBeInTheDocument();
 });
 
+test.each([
+  ['clinical', 'health_records-14', 'health_records', { health_record_id: 14 }, '/residents/42/medical-records/clinical?recordId=14&sourceTable=health_records'],
+  ['child', 'child_health_records-8', 'child_health_records', { id: 8 }, '/residents/42/medical-records/child?recordId=8&sourceTable=child_health_records'],
+])('legacy %s documents link to the current edit form', async (type, key, sourceTable, idFields, expectedHref) => {
+  getHealthRecordDetails.mockResolvedValue({
+    success: true,
+    data: {
+      record: {
+        ...idFields,
+        resident_id: 42,
+        source_table: sourceTable,
+        record_type: type,
+        record_date: '2024-06-03',
+        history_of_present_illness: 'Saved legacy history',
+      },
+      resident: {
+        resident_id: 42,
+        first_name: 'Jamie',
+        last_name: 'Cruz',
+        birthdate: '1990-01-01',
+        sex: 'female',
+      },
+    },
+  });
+
+  renderDetail(type, key);
+
+  expect(await screen.findByRole('link', { name: 'Edit Record' })).toHaveAttribute('href', expectedHref);
+});
+
 test('renders form-specific patient information, clinical histories and visit links from saved values', async () => {
   getHealthRecordDetails.mockResolvedValue({
     success: true,

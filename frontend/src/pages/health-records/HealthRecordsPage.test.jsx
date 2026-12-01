@@ -54,6 +54,23 @@ test('lists all record types and links to canonical details routes', async () =>
   expect(document.querySelector('img[src="http://localhost:5000/api/uploads/mia.png"]')).toBeInTheDocument();
 });
 
+test('legacy clinical and child records edit through their redesigned form routes', async () => {
+  listAllHealthRecords.mockResolvedValue(success([
+    { source_table: 'health_records', record_id: 14, resident_id: 42, first_name: 'Jamie', last_name: 'Cruz', record_type: 'clinical', record_date: '2024-06-03' },
+    { source_table: 'child_health_records', record_id: 8, resident_id: 43, first_name: 'Noah', last_name: 'Reyes', record_type: 'child', record_date: '2023-02-11' },
+  ], 2));
+  render(<MemoryRouter><HealthRecordsPage /></MemoryRouter>);
+
+  expect((await screen.findAllByRole('link', { name: 'Edit Cruz, Jamie' }))[0]).toHaveAttribute(
+    'href',
+    '/residents/42/medical-records/clinical?recordId=14&sourceTable=health_records',
+  );
+  expect(screen.getAllByRole('link', { name: 'Edit Reyes, Noah' })[0]).toHaveAttribute(
+    'href',
+    '/residents/43/medical-records/child?recordId=8&sourceTable=child_health_records',
+  );
+});
+
 test('search, type and date filters are sent to the server and reflected in the URL', async () => {
   listAllHealthRecords.mockResolvedValue(success([], 0, {
     typeCounts: { clinical: 2, child: 1, maternal: 4, immunization: 0 },

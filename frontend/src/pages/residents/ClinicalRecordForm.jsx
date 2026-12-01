@@ -29,10 +29,17 @@ import {
   listResidentMedicalRecords,
   updateResidentMedicalRecord
 } from '../../services/api/residentMedicalRecordService';
+import { getHealthRecord, updateHealthRecord } from '../../services/api/healthRecordService';
 import { calculateAge, formatResidentName } from '../../utils/residentUtils';
 import { formatDateOnly, getLocalDateInputValue, getLocalTimeInputValue, toDateInputValue } from '../../utils/dateUtils';
 import { getProfilePhotoUrl } from '../../utils/profilePhoto';
 import { medicalRecordForms } from './medicalRecordFormConfig';
+import {
+  getLegacyClinicalPreservedFields,
+  LEGACY_CLINICAL_EDITABLE_FIELDS,
+  legacyClinicalFormToPayload,
+  legacyClinicalRecordToForm,
+} from './legacyRecordFormAdapter';
 
 const config = medicalRecordForms.clinical;
 const HISTORY_SECTIONS = config.sections.slice(1);
@@ -194,6 +201,7 @@ const ClinicalRecordForm = ({ resident }) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedRecordId = searchParams.get('recordId');
+  const isLegacyClinical = searchParams.get('sourceTable') === 'health_records';
   const defaultForm = useMemo(() => createDefaultForm(resident), [resident]);
   const draftKey = `healthsync:clinical-draft:${resident.resident_id}`;
   const [form, setForm] = useState(defaultForm);
@@ -201,6 +209,9 @@ const ClinicalRecordForm = ({ resident }) => {
   const [editingId, setEditingId] = useState(null);
   const [viewingRecord, setViewingRecord] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [legacyLoading, setLegacyLoading] = useState(false);
+  const [legacyRetry, setLegacyRetry] = useState(0);
+  const [legacyRecord, setLegacyRecord] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -251,12 +262,19 @@ const ClinicalRecordForm = ({ resident }) => {
     setForm(defaultForm);
     baselineRef.current = snapshot(defaultForm);
     setEditingId(null);
+    setLegacyRecord(null);
     setViewingRecord(false);
     setFieldErrors({});
     setTouched({});
   }, [defaultForm]);
 
-  useEffect(() => { refreshRecords(); }, [refreshRecords]);
+  useEffect(() => {
+    if (isLegacyClinical) {
+      setLoading(false);
+      return;
+    }
+    refreshRecords();
+  }, [isLegacyClinical, refreshRecords]);
 
   useEffect(() => {
     if (draftCheckedRef.current === draftKey) return;
@@ -370,7 +388,9 @@ const ClinicalRecordForm = ({ resident }) => {
   };
 
   const loadRecord = useCallback((record, viewOnly) => {
-    const saved = record.record_data || {};
+    const saved = isLegacyClinical
+      ? legacyClinicalRecordToForm(record, defaultForm)
+      : record.record_data || {};
     const liveDemographics = Object.fromEntries(config.demographics
       .filter((field) => field.type === 'resident')
       .map((field) => [field.name, defaultForm[field.name]]));
@@ -380,31 +400,53 @@ const ClinicalRecordForm = ({ resident }) => {
     }
     setForm(nextForm);
     baselineRef.current = snapshot(nextForm);
-    setEditingId(record.id);
+    setEditingId(isLegacyClinical ? record.health_record_id : record.id);
     setViewingRecord(viewOnly);
+    setLegacyRecord(isLegacyClinical ? record : null);
     setFieldErrors({});
     setTouched({});
     setAvailableDraft(null);
     setMessage('');
     setError('');
-  }, [defaultForm]);
+  }, [defaultForm, isLegacyClinical]);
 
   useEffect(() => {
-    if (!requestedRecordId || loading) return;
+    if (!requestedRecordId || loading || isLegacyClinical) return;
     const requestedRecord = records.find((item) => String(item.id) === requestedRecordId);
     if (requestedRecord) loadRecord(requestedRecord, false);
     else if (!error) setError('The requested clinical record was not found.');
-  }, [error, loadRecord, loading, records, requestedRecordId]);
+  }, [error, isLegacyClinical, loadRecord, loading, records, requestedRecordId]);
+
+  useEffect(() => {
+    if (!isLegacyClinical || !requestedRecordId) return undefined;
+    let active = true;
+    setLegacyLoading(true);
+    setError('');
+    getHealthRecord(requestedRecordId).then((response) => {
+      if (!response?.success || !response.data) throw new Error(response?.message || 'Unable to load the legacy clinical record.');
+      if (String(response.data.resident_id) !== String(resident.resident_id)) {
+        throw new Error('The requested clinical record belongs to a different resident.');
+      }
+      if (active) loadRecord(response.data, false);
+    }).catch((loadError) => {
+      if (active) setError(loadError.response?.data?.message || loadError.message || 'Unable to load the legacy clinical record.');
+    }).finally(() => {
+      if (active) setLegacyLoading(false);
+    });
+    return () => { active = false; };
+  }, [isLegacyClinical, legacyRetry, loadRecord, requestedRecordId, resident.resident_id]);
 
   const resetToNew = () => {
     const reset = () => {
       setForm(defaultForm);
       baselineRef.current = snapshot(defaultForm);
       setEditingId(null);
+      setLegacyRecord(null);
       setViewingRecord(false);
-      if (searchParams.has('recordId')) {
+      if (searchParams.has('recordId') || searchParams.has('sourceTable')) {
         const next = new URLSearchParams(searchParams);
         next.delete('recordId');
+        next.delete('sourceTable');
         setSearchParams(next, { replace: true });
       }
       setFieldErrors({});
@@ -442,22 +484,27 @@ const ClinicalRecordForm = ({ resident }) => {
 
   const validate = () => {
     const errors = {};
-    [...config.demographics.filter((field) => field.name === 'client_type'), ...clinicalRecordFields]
+    const fieldsToValidate = isLegacyClinical
+      ? clinicalRecordFields.filter((field) => LEGACY_CLINICAL_EDITABLE_FIELDS.has(field.name))
+      : [...config.demographics.filter((field) => field.name === 'client_type'), ...clinicalRecordFields];
+    fieldsToValidate
       .forEach((field) => {
         const errorMessage = validateField(field.name, form);
         if (errorMessage) errors[field.name] = errorMessage;
       });
-    Object.entries(FIELD_RANGES).forEach(([name]) => {
+    Object.entries(FIELD_RANGES)
+      .filter(([name]) => !isLegacyClinical || LEGACY_CLINICAL_EDITABLE_FIELDS.has(name))
+      .forEach(([name]) => {
       if (form[name] !== '' && form[name] !== undefined) {
         const errorMessage = validateField(name, form);
         if (errorMessage) errors[name] = errorMessage;
       }
     });
-    if (form.lmp) {
+    if (!isLegacyClinical && form.lmp) {
       const errorMessage = validateField('lmp', form);
       if (errorMessage) errors.lmp = errorMessage;
     }
-    (form.past_surgical_history || []).forEach((operation, index) => {
+    (isLegacyClinical ? [] : form.past_surgical_history || []).forEach((operation, index) => {
       if (operation.date && (!validDate(operation.date) || operation.date > getLocalDateInputValue())) {
         errors[`past_surgical_history.${index}.date`] = 'Enter a valid operation date that is not in the future.';
       }
@@ -483,17 +530,21 @@ const ClinicalRecordForm = ({ resident }) => {
     setMessage('');
     try {
       const response = editingId
-        ? await updateResidentMedicalRecord(resident.resident_id, 'clinical', editingId, form)
+        ? isLegacyClinical && legacyRecord
+          ? await updateHealthRecord(editingId, legacyClinicalFormToPayload(form))
+          : await updateResidentMedicalRecord(resident.resident_id, 'clinical', editingId, form)
         : await createResidentMedicalRecord(resident.resident_id, 'clinical', form);
       if (!response?.success) throw new Error(response?.message || 'Unable to save clinical record.');
       clearDraft();
       setForm(defaultForm);
       baselineRef.current = snapshot(defaultForm);
       setEditingId(null);
+      setLegacyRecord(null);
       setViewingRecord(false);
-      if (searchParams.has('recordId')) {
+      if (searchParams.has('recordId') || searchParams.has('sourceTable')) {
         const next = new URLSearchParams(searchParams);
         next.delete('recordId');
+        next.delete('sourceTable');
         setSearchParams(next, { replace: true });
       }
       setFieldErrors({});
@@ -549,6 +600,8 @@ const ClinicalRecordForm = ({ resident }) => {
   const renderControl = (field, { history = false, label: labelOverride, placeholder: placeholderOverride } = {}) => {
     const value = form[field.name] ?? '';
     const id = `clinical-${field.name}`;
+    const fieldDisabled = saving || viewingRecord ||
+      (isLegacyClinical && !LEGACY_CLINICAL_EDITABLE_FIELDS.has(field.name));
     const label = labelOverride || (field.name === 'sex' ? 'Gender' : field.name === 'gravida' ? 'Gravida' : VITAL_LABELS[field.name]?.label || field.label);
     const errorMessage = errorFor(field.name);
     const errorDescription = errorMessage ? `${id}-error` : '';
@@ -565,9 +618,9 @@ const ClinicalRecordForm = ({ resident }) => {
             const dateError = errorFor(dateErrorKey);
             return <React.Fragment key={`operation-${index}`}><div className="clinical-operation-row">
           <label className="clinical-visually-hidden" htmlFor={`${id}-${index}-name`}>Operation {index + 1}</label>
-          <input id={`${id}-${index}-name`} className="clinical-control" value={row.operation || ''} onChange={(event) => updateRow(index, 'operation', event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && index === rows.length - 1) { event.preventDefault(); addRow(); } }} disabled={saving || viewingRecord} placeholder="Operation or procedure" />
+          <input id={`${id}-${index}-name`} className="clinical-control" value={row.operation || ''} onChange={(event) => updateRow(index, 'operation', event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && index === rows.length - 1) { event.preventDefault(); addRow(); } }} disabled={fieldDisabled} placeholder="Operation or procedure" />
           <label className="clinical-visually-hidden" htmlFor={`${id}-${index}-date`}>Operation date {index + 1}</label>
-          <input id={`${id}-${index}-date`} className="clinical-control" type="date" max={getLocalDateInputValue()} value={toDateInputValue(row.date)} onChange={(event) => updateRow(index, 'date', event.target.value)} onBlur={() => { setTouched((current) => ({ ...current, [dateErrorKey]: true })); setFieldErrors((current) => ({ ...current, [dateErrorKey]: row.date && (!validDate(row.date) || row.date > getLocalDateInputValue()) ? 'Enter a valid operation date that is not in the future.' : undefined })); }} aria-invalid={Boolean(dateError)} aria-describedby={dateError ? `${id}-${index}-date-error` : undefined} disabled={saving || viewingRecord} />
+          <input id={`${id}-${index}-date`} className="clinical-control" type="date" max={getLocalDateInputValue()} value={toDateInputValue(row.date)} onChange={(event) => updateRow(index, 'date', event.target.value)} onBlur={() => { setTouched((current) => ({ ...current, [dateErrorKey]: true })); setFieldErrors((current) => ({ ...current, [dateErrorKey]: row.date && (!validDate(row.date) || row.date > getLocalDateInputValue()) ? 'Enter a valid operation date that is not in the future.' : undefined })); }} aria-invalid={Boolean(dateError)} aria-describedby={dateError ? `${id}-${index}-date-error` : undefined} disabled={fieldDisabled || isLegacyClinical} />
           {!viewingRecord && <button className="clinical-icon-button danger" type="button" aria-label={`Remove operation ${index + 1}`} onClick={() => setField(field.name, rows.filter((_, rowIndex) => rowIndex !== index))}><Icon name="trash" /></button>}
           </div>{dateError && <span className="clinical-field-error clinical-operation-error" id={`${id}-${index}-date-error`} role="alert">{dateError}</span>}</React.Fragment>;
           }) : <div className="clinical-empty-operations">No operations recorded.</div>}
@@ -579,9 +632,9 @@ const ClinicalRecordForm = ({ resident }) => {
       const isLegacyValue = value && !['yes', 'no'].includes(String(value).toLowerCase());
       return <fieldset className="clinical-field clinical-choice-field">
         <legend>{label}</legend>
-        {isLegacyValue && <input id={id} className="clinical-control clinical-legacy-answer" value={value} onChange={(event) => setField(field.name, event.target.value)} disabled={saving || viewingRecord} aria-label={`${label} saved value`} />}
+        {isLegacyValue && <input id={id} className="clinical-control clinical-legacy-answer" value={value} onChange={(event) => setField(field.name, event.target.value)} disabled={fieldDisabled} aria-label={`${label} saved value`} />}
         <div className="clinical-radio-group">
-          {['Yes', 'No'].map((option) => <label key={option} className="clinical-radio-option"><input type="radio" name={id} value={option} checked={String(value).toLowerCase() === option.toLowerCase()} onChange={() => setField(field.name, option)} disabled={saving || viewingRecord} aria-label={`${label}: ${option}`} /><span>{option}</span>{String(value).toLowerCase() === option.toLowerCase() && <Icon name="check" />}</label>)}
+          {['Yes', 'No'].map((option) => <label key={option} className="clinical-radio-option"><input type="radio" name={id} value={option} checked={String(value).toLowerCase() === option.toLowerCase()} onChange={() => setField(field.name, option)} disabled={fieldDisabled} aria-label={`${label}: ${option}`} /><span>{option}</span>{String(value).toLowerCase() === option.toLowerCase() && <Icon name="check" />}</label>)}
         </div>
       </fieldset>;
     }
@@ -593,7 +646,7 @@ const ClinicalRecordForm = ({ resident }) => {
         plan: 'Enter plan'
       };
       return <Field id={id} label={label} error={errorMessage}>
-        <TextArea id={id} value={value} onChange={(next) => setField(field.name, next)} onBlur={() => onBlur(field.name)} invalid={Boolean(errorMessage)} describedBy={errorDescription || undefined} disabled={saving || viewingRecord} placeholder={placeholderOverride || placeholders[field.name] || `Enter ${label.toLowerCase()}...`} />
+        <TextArea id={id} value={value} onChange={(next) => setField(field.name, next)} onBlur={() => onBlur(field.name)} invalid={Boolean(errorMessage)} describedBy={errorDescription || undefined} disabled={fieldDisabled} placeholder={placeholderOverride || placeholders[field.name] || `Enter ${label.toLowerCase()}...`} />
       </Field>;
     }
     const options = field.type === 'select' ? field.options : null;
@@ -623,10 +676,10 @@ const ClinicalRecordForm = ({ resident }) => {
     const description = [errorDescription, warning ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined;
     return <Field id={id} label={label} required={field.name === 'client_type'} error={errorMessage} hint={warning}>
       {unit
-        ? <div className="clinical-unit-control"><input id={id} className="clinical-control" type={field.name === 'blood_pressure' ? 'text' : 'number'} inputMode={field.name === 'blood_pressure' ? 'numeric' : 'decimal'} min={FIELD_RANGES[field.name]?.[0]} max={FIELD_RANGES[field.name]?.[1]} step={field.name === 'temperature' ? '.1' : 'any'} value={value} onChange={(event) => setField(field.name, event.target.value)} onBlur={() => onBlur(field.name)} placeholder={VITAL_LABELS[field.name]?.placeholder} aria-invalid={Boolean(errorMessage)} aria-describedby={description} disabled={saving || viewingRecord} /><span>{unit}</span></div>
+        ? <div className="clinical-unit-control"><input id={id} className="clinical-control" type={field.name === 'blood_pressure' ? 'text' : 'number'} inputMode={field.name === 'blood_pressure' ? 'numeric' : 'decimal'} min={FIELD_RANGES[field.name]?.[0]} max={FIELD_RANGES[field.name]?.[1]} step={field.name === 'temperature' ? '.1' : 'any'} value={value} onChange={(event) => setField(field.name, event.target.value)} onBlur={() => onBlur(field.name)} placeholder={VITAL_LABELS[field.name]?.placeholder} aria-invalid={Boolean(errorMessage)} aria-describedby={description} disabled={fieldDisabled} /><span>{unit}</span></div>
         : isSelect
-        ? <select id={id} className="clinical-control" value={value} onChange={(event) => setField(field.name, event.target.value)} onBlur={() => onBlur(field.name)} aria-invalid={Boolean(errorMessage)} aria-describedby={description} disabled={saving || viewingRecord} required={field.name === 'client_type'}><option value="">Select {label.toLowerCase()}</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
-        : <input id={id} className="clinical-control" type={field.type === 'date' ? 'date' : isNumeric ? 'number' : 'text'} inputMode={isNumeric ? 'decimal' : undefined} min={isNumeric ? FIELD_RANGES[field.name]?.[0] ?? 0 : undefined} max={field.type === 'date' ? getLocalDateInputValue() : isNumeric ? FIELD_RANGES[field.name]?.[1] : undefined} step={isNumeric ? 'any' : undefined} value={field.type === 'date' ? toDateInputValue(value) : value} onChange={(event) => setField(field.name, event.target.value)} onBlur={() => onBlur(field.name)} aria-invalid={Boolean(errorMessage)} aria-describedby={description} disabled={saving || viewingRecord} placeholder={placeholderOverride || (isNumeric || isSelect ? undefined : `Enter ${label.toLowerCase()}...`)} />}
+        ? <select id={id} className="clinical-control" value={value} onChange={(event) => setField(field.name, event.target.value)} onBlur={() => onBlur(field.name)} aria-invalid={Boolean(errorMessage)} aria-describedby={description} disabled={fieldDisabled} required={field.name === 'client_type'}><option value="">Select {label.toLowerCase()}</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+        : <input id={id} className="clinical-control" type={field.type === 'date' ? 'date' : isNumeric ? 'number' : 'text'} inputMode={isNumeric ? 'decimal' : undefined} min={isNumeric ? FIELD_RANGES[field.name]?.[0] ?? 0 : undefined} max={field.type === 'date' ? getLocalDateInputValue() : isNumeric ? FIELD_RANGES[field.name]?.[1] : undefined} step={isNumeric ? 'any' : undefined} value={field.type === 'date' ? toDateInputValue(value) : value} onChange={(event) => setField(field.name, event.target.value)} onBlur={() => onBlur(field.name)} aria-invalid={Boolean(errorMessage)} aria-describedby={description} disabled={fieldDisabled} placeholder={placeholderOverride || (isNumeric || isSelect ? undefined : `Enter ${label.toLowerCase()}...`)} />}
     </Field>;
   };
 
@@ -644,10 +697,10 @@ const ClinicalRecordForm = ({ resident }) => {
         return <div className={`clinical-history-prompt-row ${showDetails ? 'has-details' : ''}`} key={prompt.answer}>
           <fieldset className="clinical-field clinical-choice-field clinical-history-prompt-choice">
             <legend>{answerField.label}</legend>
-            {legacyValue && <input id={`clinical-${answerField.name}`} className="clinical-control clinical-legacy-answer" value={answer} onChange={(event) => setField(answerField.name, event.target.value)} disabled={saving || viewingRecord} aria-label={`${answerField.label} saved value`} />}
+            {legacyValue && <input id={`clinical-${answerField.name}`} className="clinical-control clinical-legacy-answer" value={answer} onChange={(event) => setField(answerField.name, event.target.value)} disabled={saving || viewingRecord || (isLegacyClinical && !LEGACY_CLINICAL_EDITABLE_FIELDS.has(answerField.name))} aria-label={`${answerField.label} saved value`} />}
             <div className="clinical-radio-group">
               {['Yes', 'No'].map((option) => <label key={option} className={`clinical-radio-option ${String(answer).toLowerCase() === option.toLowerCase() ? 'selected' : ''}`}>
-                <input type="radio" name={`clinical-${answerField.name}`} value={option} checked={String(answer).toLowerCase() === option.toLowerCase()} onChange={() => setField(answerField.name, option)} disabled={saving || viewingRecord} aria-label={`${answerField.label}: ${option}`} />
+                <input type="radio" name={`clinical-${answerField.name}`} value={option} checked={String(answer).toLowerCase() === option.toLowerCase()} onChange={() => setField(answerField.name, option)} disabled={saving || viewingRecord || (isLegacyClinical && !LEGACY_CLINICAL_EDITABLE_FIELDS.has(answerField.name))} aria-label={`${answerField.label}: ${option}`} />
                 <span>{option}</span>
                 {String(answer).toLowerCase() === option.toLowerCase() && <Icon name="check" />}
               </label>)}
@@ -666,7 +719,9 @@ const ClinicalRecordForm = ({ resident }) => {
   const readonlyDemographics = config.demographics
     .filter((field) => field.type === 'resident')
     .sort((first, second) => readonlyOrder.indexOf(first.name) - readonlyOrder.indexOf(second.name));
-  const editableDemographics = config.demographics.filter((field) => field.type !== 'resident');
+  const editableDemographics = config.demographics.filter((field) => (
+    field.type !== 'resident' && (!isLegacyClinical || field.name !== 'client_type')
+  ));
   const historyGroupPresentation = {
     PMH: { title: 'Past Medical History (PMH)', icon: 'pmh', description: 'Allergies, medical conditions, and maintenance medications.' },
     'Past Surgical History': { title: 'Past Surgical History', icon: 'surgery', description: 'Previous operations and procedures.' },
@@ -688,15 +743,21 @@ const ClinicalRecordForm = ({ resident }) => {
     }] : [])
   ];
 
-  if (loading) return <div className="clinical-form-skeleton" aria-busy="true" aria-label="Loading clinical records">
+  if (loading || legacyLoading) return <div className="clinical-form-skeleton" aria-busy="true" aria-label="Loading clinical records">
     <div className="clinical-skeleton-card clinical-skeleton-patient" />
     <div className="clinical-skeleton-card" />
     <div className="clinical-skeleton-card" />
   </div>;
 
   return <div className="clinical-record-workspace">
-    {error && <div className="clinical-error-banner" role="alert"><Icon name="alert" />{error}<button type="button" onClick={refreshRecords}>Try again</button></div>}
+    {error && <div className="clinical-error-banner" role="alert"><Icon name="alert" />{error}<button type="button" onClick={() => isLegacyClinical ? setLegacyRetry((current) => current + 1) : refreshRecords()}>Try again</button></div>}
     {message && <div className="clinical-success-banner" role="status">{message}</div>}
+    {isLegacyClinical && legacyRecord && <section className="clinical-card clinical-card-full clinical-legacy-context" aria-label="Legacy record information">
+      <div className="clinical-section-body">
+        <p>This older clinical record is being edited in the current form. Details that the legacy record does not support remain unchanged.</p>
+        {getLegacyClinicalPreservedFields(legacyRecord).map(([label, value]) => <p key={label}><strong>{label}:</strong> {value}</p>)}
+      </div>
+    </section>}
     {availableDraft && <div className="clinical-draft-prompt" role="status"><div><strong>Draft available</strong><span>Saved {new Date(availableDraft.savedAt).toLocaleString()} on this device.</span></div><button type="button" onClick={restoreDraft}>Restore draft</button><button type="button" className="clinical-text-button" onClick={discardDraft}>Discard draft</button></div>}
 
     <section className="clinical-patient-banner" aria-label="Resident profile">

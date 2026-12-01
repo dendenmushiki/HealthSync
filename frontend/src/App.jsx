@@ -17,8 +17,6 @@ import HealthRecordsPage from './pages/health-records/HealthRecordsPage';
 import HealthRecordDetailPage from './pages/health-records/HealthRecordDetailPage';
 import NutritionRecordDetailPage from './pages/health-records/NutritionRecordDetailPage';
 import SeniorCitizenDocumentPage from './pages/health-records/SeniorCitizenDocumentPage';
-import ClinicalRecordsPage from './pages/health-records/ClinicalRecordsPage';
-import ChildHealthPage from './pages/child-health/ChildHealthPage';
 import NutritionPage from './pages/nutrition/NutritionPage';
 import SeniorRegistryPage from './pages/senior-citizens/SeniorRegistryPage';
 import AuditLogsPage from './pages/audit/AuditLogsPage';
@@ -65,6 +63,15 @@ const NotAuthorized = () => (
 const LegacyMedicalRecordRedirect = ({ recordType }) => {
   const { id } = useParams();
   return <Navigate to={`/residents/${id}/medical-records/${recordType}`} replace />;
+};
+
+const LegacyRecordEditRedirect = ({ recordType, sourceTable }) => {
+  const { id } = useParams();
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  if (searchParams.has('recordId')) searchParams.set('sourceTable', sourceTable);
+  const search = searchParams.toString();
+  return <Navigate to={`/residents/${id}/medical-records/${recordType}${search ? `?${search}` : ''}`} replace state={location.state} />;
 };
 
 const LegacyHealthRecordDetailRedirect = () => {
@@ -640,8 +647,8 @@ function AppShellContent() {
               <Route path="/residents/:id" element={<ProtectedRoute><RoleGuard allowed={['bhw']}><ResidentDetails /></RoleGuard></ProtectedRoute>} />
               <Route path="/residents/:id/medical-records" element={<ProtectedRoute><RoleGuard allowed={['bhw']}><ResidentMedicalRecords /></RoleGuard></ProtectedRoute>} />
               <Route path="/residents/:id/medical-records/:recordType" element={<ProtectedRoute><RoleGuard allowed={['bhw']}><ResidentMedicalRecords /></RoleGuard></ProtectedRoute>} />
-              <Route path="/residents/:id/clinical-records-legacy" element={<ProtectedRoute><RoleGuard allowed={['bhw']}><ClinicalRecordsPage /></RoleGuard></ProtectedRoute>} />
-              <Route path="/residents/:id/child-health-records-legacy" element={<ProtectedRoute><RoleGuard allowed={['bhw']}><ChildHealthPage /></RoleGuard></ProtectedRoute>} />
+              <Route path="/residents/:id/clinical-records-legacy" element={<ProtectedRoute><RoleGuard allowed={['bhw']}><LegacyRecordEditRedirect recordType="clinical" sourceTable="health_records" /></RoleGuard></ProtectedRoute>} />
+              <Route path="/residents/:id/child-health-records-legacy" element={<ProtectedRoute><RoleGuard allowed={['bhw']}><LegacyRecordEditRedirect recordType="child" sourceTable="child_health_records" /></RoleGuard></ProtectedRoute>} />
               <Route path="/residents/:id/edit" element={<ProtectedRoute><RoleGuard allowed={['bhw']}><ResidentForm /></RoleGuard></ProtectedRoute>} />
               <Route path="/residents/:id/clinical-records" element={<LegacyMedicalRecordRedirect recordType="clinical" />} />
               <Route path="/residents/:id/child-health" element={<LegacyMedicalRecordRedirect recordType="child" />} />

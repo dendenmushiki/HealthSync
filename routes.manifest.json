@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "auditedAt": "2026-11-30",
+  "stack": {
+    "framework": "React 19.2.8",
+    "buildTool": "Create React App / react-scripts 5.0.1",
+    "router": "react-router-dom 6.28.0",
+    "routerMode": "BrowserRouter",
+    "basename": null,
+    "homepage": null,
+    "deployment": "Static build output at frontend/build; production host and SPA fallback are not configured in the repository",
+    "apiBaseEnv": "REACT_APP_API_URL",
+    "apiBaseDefault": "http://localhost:5000/api"
+  },
+  "routeSource": "frontend/src/App.jsx",
+  "routes": [
+    { "path": "/login", "component": "LoginPage", "layout": "standalone", "guard": "public", "roles": ["BHW", "Official", "Administrator"], "lazy": false, "kind": "screen" },
+    { "path": "*", "component": "Navigate('/login')", "layout": "standalone-login-branch-only", "guard": "public", "roles": ["BHW", "Official", "Administrator"], "lazy": false, "kind": "wildcard-redirect" },
+    { "path": "/admin-dashboard", "component": "AdminDashboardPage", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["Administrator"], "lazy": false, "kind": "screen" },
+    { "path": "/admin-settings", "component": "AdminSettingsPage", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW", "Official", "Administrator"], "lazy": false, "kind": "screen" },
+    { "path": "/dashboard", "component": "DashboardPage", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW", "Official"], "lazy": false, "kind": "screen" },
+    { "path": "/residents", "component": "ResidentsPage", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "list" },
+    { "path": "/residents/new", "component": "ResidentForm", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "create" },
+    { "path": "/residents/:id", "component": "ResidentDetails", "params": ["id"], "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "detail" },
+    { "path": "/residents/:id/medical-records", "component": "ResidentMedicalRecords", "params": ["id"], "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "list" },
+    { "path": "/residents/:id/medical-records/:recordType", "component": "ResidentMedicalRecords", "params": ["id", "recordType"], "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "create-or-edit" },
+    { "path": "/residents/:id/clinical-records-legacy", "component": "LegacyRecordEditRedirect", "params": ["id"], "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "legacy-redirect" },
+    { "path": "/residents/:id/child-health-records-legacy", "component": "LegacyRecordEditRedirect", "params": ["id"], "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "legacy-redirect" },
+    { "path": "/residents/:id/edit", "component": "ResidentForm", "params": ["id"], "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "edit" },
+    { "path": "/residents/:id/clinical-records", "component": "LegacyMedicalRecordRedirect", "params": ["id"], "layout": "AppShell", "guard": "redirect-then-destination-role-guard", "roles": ["BHW"], "lazy": false, "kind": "legacy-redirect" },
+    { "path": "/residents/:id/child-health", "component": "LegacyMedicalRecordRedirect", "params": ["id"], "layout": "AppShell", "guard": "redirect-then-destination-role-guard", "roles": ["BHW"], "lazy": false, "kind": "legacy-redirect" },
+    { "path": "/health-records", "component": "HealthRecordsPage", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "list" },
+    { "path": "/health-records/:sourceTable/:residentId/:recordId", "component": "LegacyHealthRecordDetailRedirect", "params": ["sourceTable", "residentId", "recordId"], "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "legacy-redirect" },
+    { "path": "/health-records/:type/:recordKey", "component": "HealthRecordDetailPage", "params": ["type", "recordKey"], "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "detail" },
+    { "path": "/nutrition/records/:type/:id", "component": "NutritionRecordDetailPage", "params": ["type", "id"], "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "detail" },
+    { "path": "/reports", "component": "ReportsPage", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW", "Official"], "deniedRoles": ["Administrator"], "lazy": false, "kind": "list" },
+    { "path": "/nutrition", "component": "NutritionPage", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "tabbed-list-and-forms" },
+    { "path": "/operation-timbang", "component": "Navigate('/nutrition?tab=operation-timbang')", "layout": "AppShell", "guard": "destination-role-guard", "roles": ["BHW"], "lazy": false, "kind": "legacy-redirect" },
+    { "path": "/adolescent-bmi", "component": "Navigate('/nutrition?tab=bmi-computation&bmi=adolescent')", "layout": "AppShell", "guard": "destination-role-guard", "roles": ["BHW"], "lazy": false, "kind": "legacy-redirect" },
+    { "path": "/adult-bmi", "component": "Navigate('/nutrition?tab=bmi-computation&bmi=adult')", "layout": "AppShell", "guard": "destination-role-guard", "roles": ["BHW"], "lazy": false, "kind": "legacy-redirect" },
+    { "path": "/senior-citizens", "component": "SeniorRegistryPage", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "list" },
+    { "path": "/senior-citizens/new", "component": "SeniorRegistryPage", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "create" },
+    { "path": "/senior-citizens/:id/edit", "component": "SeniorRegistryPage", "params": ["id"], "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "edit" },
+    { "path": "/senior-citizens/records/:id", "component": "SeniorCitizenDocumentPage", "params": ["id"], "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "detail" },
+    { "path": "/audit-logs", "component": "AuditLogsPage", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["Administrator"], "lazy": false, "kind": "list" },
+    { "path": "/users", "component": "UserManagementPage", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["Administrator"], "lazy": false, "kind": "list" },
+    { "path": "/sync-status", "component": "SyncStatus", "layout": "AppShell", "guard": ["ProtectedRoute", "RoleGuard"], "roles": ["BHW"], "lazy": false, "kind": "list" },
+    { "path": "/not-authorized", "component": "NotAuthorized", "layout": "AppShell", "guard": "none", "roles": ["BHW", "Official", "Administrator"], "lazy": false, "kind": "access-denied" },
+    { "path": "/", "component": "Navigate(role landing)", "layout": "AppShell", "guard": "destination-role-guard", "roles": ["BHW", "Official", "Administrator"], "lazy": false, "kind": "index-redirect" }
+  ],
+  "globalScreens": [
+    { "path": "/change-password", "component": "ForcePasswordChangePage", "layout": "standalone", "condition": "signed-in; mandatory redirect when must_change_password or offline_pin_setup_required" },
+    { "path": null, "component": "OfflineUnlockScreen", "layout": "standalone", "condition": "shown globally when authorized offline vault requires unlock; not a URL route" }
+  ],
+  "navigation": {
+    "activeMatcher": "NavLink default prefix matching; no end prop",
+    "roles": {
+      "BHW": ["/dashboard", "/residents", "/senior-citizens", "/health-records", "/nutrition", "/reports", "/sync-status", "/admin-settings"],
+      "Official": ["/dashboard", "/reports", "/admin-settings"],
+      "Administrator": ["/admin-dashboard", "/users", "/audit-logs", "/admin-settings"]
+    },
+    "logout": "button action, not route"
+  },
+  "queryState": {
+    "dashboard": ["range", "from", "to"],
+    "residents": ["search", "status", "sex", "sitio", "classification", "nutritionStatus", "sort", "page", "pageSize"],
+    "residentDetails": ["tab"],
+    "residentRecordForms": ["recordId", "sourceTable"],
+    "healthRecords": ["search", "type", "from", "to", "sort", "order", "page", "pageSize"],
+    "nutrition": ["tab", "bmi"],
+    "nutritionRecords": ["page", "pageSize", "sort", "search", "type", "status", "order", "latestOnly", "from", "to", "record"],
+    "reports": ["period", "month", "quarter", "year", "from", "to", "drilldown", "sex"],
+    "seniorRegistry": ["search", "condition", "ageGroup", "sitio", "sort", "page", "pageSize", "highlight"],
+    "users": ["search", "role", "status", "passwordStatus", "sort", "page", "pageSize", "drawer", "user"],
+    "auditLogs": ["page", "pageSize", "event", "q", "range", "from", "to", "modules", "actions", "userId", "target_user_id", "result", "severity", "sort"],
+    "syncStatus": ["search", "status", "type", "operation", "historyScope", "sort", "page", "pageSize"]
+  },
+  "api": {
+    "baseEnv": "REACT_APP_API_URL",
+    "baseDefault": "http://localhost:5000/api",
+    "serverMounts": {
+      "/api/auth": ["POST /login", "POST /offline-status", "POST /logout", "POST /change-password", "POST /complete-offline-setup", "POST /offline-pin/verify", "POST /offline-pin", "POST /offline-pin/verify-password", "GET /devices", "POST /devices/:deviceId/revoke", "GET /me"],
+      "/api/residents": ["GET /", "GET /stats", "GET /sitios", "GET /:id/summary", "GET /:id", "POST /", "PUT /:id", "POST /:id/photo", "DELETE /:id/photo", "DELETE /:id"],
+      "/api/health-records": ["GET /", "GET /overview", "GET /details/:sourceTable/:recordId", "GET /:id", "POST /", "PUT /:id", "DELETE /:id"],
+      "/api/child-health": ["GET /", "GET /:id", "POST /", "PUT /:id", "DELETE /:id"],
+      "/api/resident-medical-records": ["GET /", "GET /:residentId/:recordType", "GET /:residentId/:recordType/:recordId", "POST /:residentId/:recordType", "PUT /:residentId/:recordType/:recordId", "DELETE /:residentId/:recordType/:recordId"],
+      "/api/operation-timbang": ["GET /", "GET /previous/:residentId", "GET /:id", "POST /calculate", "POST /", "PUT /:id", "DELETE /:id"],
+      "/api/adolescent-bmi": ["GET /", "POST /preview", "GET /previous/:residentId", "GET /:id", "POST /", "PUT /:id", "DELETE /:id"],
+      "/api/adult-bmi": ["GET /", "GET /previous/:residentId", "GET /:id", "POST /preview", "POST /", "PUT /:id", "DELETE /:id"],
+      "/api/nutrition": ["GET /records", "GET /records/export", "GET /records/:type/:id"],
+      "/api/senior-citizens": ["GET /", "GET /eligible-residents/search", "GET /next-id", "GET /:id", "POST /", "PUT /:id", "DELETE /:id"],
+      "/api/dashboard": ["GET /summary", "GET /recent-activity", "GET /nutrition", "GET /bmi", "GET /admin-summary"],
+      "/api/reports": ["GET /monthly", "GET /fhsis", "GET /fhsis/remarks", "PUT /fhsis/remarks", "GET /fhsis/drilldown", "GET /nutrition", "GET /operation-timbang", "GET /adolescent-bmi", "GET /adult-bmi"],
+      "/api/audit": ["GET /options", "GET /summary", "GET /export", "GET /", "GET /stats", "GET /:id"],
+      "/api/users": ["GET /", "GET /check-username", "POST /", "POST /:id/reset-password", "POST /:id/reset-offline-pin", "POST /:id/deactivate", "POST /:id/reactivate", "POST /:id/unlock", "POST /:id/logout-all", "PUT /:id", "PATCH /:id/status", "GET /:id", "GET /:userId/offline-devices", "POST /:userId/offline-devices/:deviceId/:action"],
+      "/api/admin-settings": ["PUT /", "GET /account", "PUT /preferences", "POST /password", "POST /sessions/revoke-all", "GET /activity.csv", "POST /profile-photo", "DELETE /profile-photo"],
+      "/api/sync": ["GET /activity/:id", "GET /activity", "POST /"],
+      "/api/health": ["GET /"]
+    },
+    "frontendBackendStaticComparison": "No method/path mismatch verified in inspected API service modules and Express router declarations; not a live API test.",
+    "unmountedRouterFile": "backend/src/routes/healthFormRoutes.js; not imported/mounted by backend/src/app.js; no frontend /health-forms call found"
+  },
+  "assets": {
+    "checkedPublicFiles": [
+      { "url": "/images/healthsynclogo.png", "file": "frontend/public/images/healthsynclogo.png", "existsExactCase": true },
+      { "url": "/images/estanciaseallogo.png", "file": "frontend/public/images/estanciaseallogo.png", "existsExactCase": true },
+      { "url": "/images/greetings%20image.jpeg", "file": "frontend/public/images/greetings image.jpeg", "existsExactCase": true },
+      { "url": "/favicon.ico", "file": "frontend/public/favicon.ico", "existsExactCase": true },
+      { "url": "/manifest.json", "file": "frontend/public/manifest.json", "existsExactCase": true },
+      { "url": "/service-worker.js", "file": "frontend/public/service-worker.js", "existsExactCase": true },
+      { "url": "/offline.html", "file": "frontend/public/offline.html", "existsExactCase": true }
+    ],
+    "manifestStartUrl": ".",
+    "serviceWorkerPrecaches": ["/", "/index.html", "/static/js/bundle.js", "/manifest.json", "/offline.html"],
+    "productionBuildFilesObserved": ["main.1499cea2.js", "453.3852239a.chunk.js"],
+    "externalLinks": [{ "url": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap", "headStatus": 200 }]
+  },
+  "auditSummary": {
+    "jsxRouteNodes": 33,
+    "pathReferenceSearchMatches": 130,
+    "pathReferenceSearchScope": "frontend/src JSX path-bearing link/navigation regex; includes route declarations and tests, not a unique-link count",
+    "findings": { "critical": 0, "high": 2, "medium": 4, "low": 2, "unverified": 1 },
+    "e2eToolFound": false,
+    "authenticationCrawl": "Not run; no development credentials supplied. No real-data navigation performed."
+  }
+}

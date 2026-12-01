@@ -60,6 +60,7 @@ test('resident form has an improved header, section navigation, and no classific
   );
 
   expect(await screen.findByRole('heading', { name: 'Add Resident' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /back to resident list/i })).toHaveAttribute('href', '/residents');
   expect(screen.getByText('NEW RESIDENT PROFILE')).toBeInTheDocument();
   const sectionNavigation = screen.getByRole('navigation', { name: 'Form sections' });
   expect(sectionNavigation).toBeInTheDocument();

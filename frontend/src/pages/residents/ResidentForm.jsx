@@ -2,6 +2,7 @@ import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } 
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
+  ArrowLeft,
   Briefcase,
   CalendarDays,
   Camera,
@@ -167,6 +168,7 @@ const PageHeader = ({ isEditing, displayName, age, photoUrl, initials }) => (
         {photoUrl ? <img src={photoUrl} alt="" /> : <span>{initials}</span>}
         <div><strong>{displayName}</strong><small>{age === null ? 'Age not provided' : `${age} years old`}</small></div>
       </div>}
+      {!isEditing && <Link to="/residents" className="resident-form-secondary-button"><ArrowLeft size={16} aria-hidden="true" />Back to resident list</Link>}
     </header>
   </>
 );

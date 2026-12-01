@@ -142,8 +142,8 @@ const HealthRecordDetailPage = () => {
   const age = resident?.age ?? calculateAge(resident?.birthdate);
   const sourceTable = parsedKey?.sourceTable;
   const editHref = !resident ? '/health-records'
-    : sourceTable === 'health_records' ? `/residents/${resident.resident_id}/clinical-records-legacy?recordId=${record?.health_record_id}`
-      : sourceTable === 'child_health_records' ? `/residents/${resident.resident_id}/child-health-records-legacy?recordId=${record?.id}`
+    : sourceTable === 'health_records' ? `/residents/${resident.resident_id}/medical-records/clinical?recordId=${record?.health_record_id}&sourceTable=health_records`
+      : sourceTable === 'child_health_records' ? `/residents/${resident.resident_id}/medical-records/child?recordId=${record?.id}&sourceTable=child_health_records`
         : `/residents/${resident.resident_id}/medical-records/${type}?recordId=${record?.id}`;
   const previousRecord = detail?.previousRecord;
   const nextRecord = detail?.nextRecord;

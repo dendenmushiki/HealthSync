@@ -6,6 +6,8 @@ import MedicalRecordForm from './MedicalRecordForm';
 import ResidentMedicalRecords from './ResidentMedicalRecords';
 import { getResident } from '../../services/api/residentService';
 import { createResidentMedicalRecord, listResidentMedicalRecords } from '../../services/api/residentMedicalRecordService';
+import { getHealthRecord, updateHealthRecord } from '../../services/api/healthRecordService';
+import { getChildHealthRecord, updateChildHealthRecord } from '../../services/api/childHealthService';
 
 jest.mock('../../services/api/residentService', () => ({
   getResident: jest.fn()
@@ -15,6 +17,16 @@ jest.mock('../../services/api/residentMedicalRecordService', () => ({
   listResidentMedicalRecords: jest.fn(),
   createResidentMedicalRecord: jest.fn(),
   updateResidentMedicalRecord: jest.fn(),
+}));
+
+jest.mock('../../services/api/healthRecordService', () => ({
+  getHealthRecord: jest.fn(),
+  updateHealthRecord: jest.fn(),
+}));
+
+jest.mock('../../services/api/childHealthService', () => ({
+  getChildHealthRecord: jest.fn(),
+  updateChildHealthRecord: jest.fn(),
 }));
 
 test('clinical form shows profile demographics as read-only and keeps record fields editable', async () => {
@@ -49,6 +61,45 @@ test('clinical form shows profile demographics as read-only and keeps record fie
   expect(screen.getByRole('combobox', { name: /Client Type/ })).toBeInTheDocument();
   expect(screen.queryByLabelText('First Name')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Edit in resident profile' })).toHaveAttribute('href', '/residents/7/edit');
+});
+
+test('legacy clinical records open in the current form and save back to the legacy table', async () => {
+  getHealthRecord.mockResolvedValue({
+    success: true,
+    data: {
+      health_record_id: 14,
+      resident_id: 7,
+      record_date: '2024-06-03',
+      record_type: 'Clinical',
+      chief_complaint: 'Cough',
+      history_of_present_illness: 'Three days of cough.',
+      allergies: 'Penicillin',
+      blood_pressure: '120/80',
+      assessment: 'Initial assessment',
+      notes: 'Keep this legacy note.',
+    },
+  });
+  updateHealthRecord.mockResolvedValue({ success: true });
+
+  render(<MemoryRouter initialEntries={['/residents/7/medical-records/clinical?recordId=14&sourceTable=health_records']}>
+    <ClinicalRecordForm resident={{
+      resident_id: 7, first_name: 'Ana', last_name: 'Santos', birthdate: '1981-01-05', sex: 'female'
+    }} />
+  </MemoryRouter>);
+
+  expect(await screen.findByDisplayValue('Three days of cough.')).toBeInTheDocument();
+  expect(screen.getByText('Keep this legacy note.')).toBeInTheDocument();
+  expect(screen.getByDisplayValue('Penicillin')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Assessment'), { target: { value: 'Follow-up needed' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+  await waitFor(() => expect(updateHealthRecord).toHaveBeenCalledWith(14, expect.objectContaining({
+    record_date: '2024-06-03',
+    assessment: 'Follow-up needed',
+    allergies: 'Penicillin',
+  })));
+  expect(updateHealthRecord.mock.calls[0][1]).not.toHaveProperty('chief_complaint');
+  expect(updateHealthRecord.mock.calls[0][1]).not.toHaveProperty('notes');
 });
 
 test('clinical demographics lead the form and PMH details appear alongside native yes/no radios', async () => {
@@ -221,6 +272,45 @@ test.each([
   expect(container.querySelector('.clinical-accordion-heading')).not.toBeInTheDocument();
   expect(container.querySelector('.clinical-filled-count')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Save record' })).toBeInTheDocument();
+});
+
+test('legacy child records open in the current form and retain legacy-only history', async () => {
+  getChildHealthRecord.mockResolvedValue({
+    success: true,
+    data: {
+      id: 8,
+      resident_id: 8,
+      record_date: '2023-02-11',
+      parent_guardian_name: 'Jamie Lee Cruz',
+      family_medical_history: 'DM, BA',
+      birth_history: 'Normal delivery',
+      immunization_history: 'BCG complete',
+      past_medical_history: 'No known condition',
+      heart_rate: 72,
+      assessment: 'Initial assessment',
+    },
+  });
+  updateChildHealthRecord.mockResolvedValue({ success: true });
+
+  render(<MemoryRouter initialEntries={['/residents/8/medical-records/child?recordId=8&sourceTable=child_health_records']}>
+    <MedicalRecordForm recordType="child" resident={{
+      resident_id: 8, first_name: 'Mika', last_name: 'Reyes', birthdate: '2020-06-12', sex: 'female'
+    }} />
+  </MemoryRouter>);
+
+  expect(await screen.findByDisplayValue('Normal delivery')).toBeInTheDocument();
+  expect(screen.getByDisplayValue('72')).toBeInTheDocument();
+  expect(screen.getByText('BCG complete')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('A: Assessment'), { target: { value: 'Stable' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+  await waitFor(() => expect(updateChildHealthRecord).toHaveBeenCalledWith(8, expect.objectContaining({
+    record_date: '2023-02-11',
+    heart_rate: '72',
+    assessment: 'Stable',
+    parent_guardian_name: 'Jamie Lee Cruz',
+  })));
+  expect(updateChildHealthRecord.mock.calls[0][1]).not.toHaveProperty('immunization_history');
 });
 
 test.each(['child', 'immunization'])('%s discard returns to resident details after confirmation', async (recordType) => {

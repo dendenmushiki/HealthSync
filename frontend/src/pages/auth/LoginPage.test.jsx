@@ -57,7 +57,7 @@ test('disables repeated submissions and announces authentication errors', async 
 
   finishLogin({ success: false, message: 'Invalid credentials' });
 
-  const errorMessage = await screen.findByText('Please check your username or email and password.');
+  const errorMessage = await screen.findByText('Incorrect username, email, or password.');
   expect(errorMessage.closest('.hs-status-banner')).toBeInTheDocument();
   expect(beginLoginTransition).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Username or email address')).toHaveAttribute('aria-invalid', 'true');
@@ -82,7 +82,6 @@ test('starts the intro after success and keeps the admin dashboard redirect', as
 });
 
 test('shows the credential message when invalid credentials reject with HTTP 401', async () => {
-  const logError = jest.spyOn(console, 'error').mockImplementation(() => {});
   const login = jest.fn().mockRejectedValue({
     response: { status: 401, data: { message: 'Invalid credentials' } },
   });
@@ -92,8 +91,7 @@ test('shows the credential message when invalid credentials reject with HTTP 401
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'incorrect' } });
   fireEvent.submit(screen.getByRole('form', { name: 'HEALTHSYNC PORTAL' }));
 
-  expect(await screen.findByText('Please check your username or email and password.')).toBeInTheDocument();
-  logError.mockRestore();
+  expect(await screen.findByText('Incorrect username, email, or password.')).toBeInTheDocument();
 });
 
 test('submits email addresses through the existing login identifier', async () => {
@@ -105,7 +103,53 @@ test('submits email addresses through the existing login identifier', async () =
   fireEvent.submit(screen.getByRole('form', { name: 'HEALTHSYNC PORTAL' }));
 
   expect(login).toHaveBeenCalledWith('bhw@example.org', 'correct-password');
-  expect(await screen.findByText('Please check your username or email and password.')).toBeInTheDocument();
+  expect(await screen.findByText('Incorrect username, email, or password.')).toBeInTheDocument();
+});
+
+test('shows a clear server-unavailable message for network failures', async () => {
+  const login = jest.fn().mockRejectedValue({
+    isAxiosError: true,
+    message: 'Network Error',
+  });
+  renderLoginPage(login);
+
+  fireEvent.change(screen.getByLabelText('Username or email address'), { target: { value: 'bhw-user' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
+  fireEvent.submit(screen.getByRole('form', { name: 'HEALTHSYNC PORTAL' }));
+
+  expect(await screen.findByText("We couldn't reach the server. Check your internet connection and try again.")).toBeInTheDocument();
+});
+
+test('shows a clear server-unavailable message for HTTP server errors', async () => {
+  const login = jest.fn().mockRejectedValue({
+    response: { status: 503, data: { message: 'Service unavailable' } },
+  });
+  renderLoginPage(login);
+
+  fireEvent.change(screen.getByLabelText('Username or email address'), { target: { value: 'bhw-user' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
+  fireEvent.submit(screen.getByRole('form', { name: 'HEALTHSYNC PORTAL' }));
+
+  expect(await screen.findByText("We couldn't reach the server. Check your internet connection and try again.")).toBeInTheDocument();
+});
+
+test('explains that a new device requires administrator approval', async () => {
+  const login = jest.fn().mockRejectedValue({
+    response: {
+      status: 403,
+      data: {
+        errorCode: 'DEVICE_ENROLLMENT_REQUIRED',
+        message: 'This device requires approval by an administrator before sign-in.',
+      },
+    },
+  });
+  renderLoginPage(login);
+
+  fireEvent.change(screen.getByLabelText('Username or email address'), { target: { value: 'bhw-user' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
+  fireEvent.submit(screen.getByRole('form', { name: 'HEALTHSYNC PORTAL' }));
+
+  expect(await screen.findByText('Admin approval required. Your account is pending verification by an administrator.')).toBeInTheDocument();
 });
 
 test('opens the terms and privacy policy modal from the login agreement and closes with Escape', () => {
