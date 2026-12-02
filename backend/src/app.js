@@ -17,6 +17,8 @@ const reportRoutes = require('./routes/reportRoutes');
 const auditRoutes = require('./routes/auditRoutes');
 const userRoutes = require('./routes/userRoutes');
 const adminSettingsRoutes = require('./routes/adminSettingsRoutes');
+const backupRoutes = require('./routes/backupRoutes');
+const backupSettingsRoutes = require('./routes/backupSettingsRoutes');
 const syncRoutes = require('./routes/syncRoutes');
 const auditContext = require('./middleware/auditContext');
 const childHealthRoutes = require('./routes/childHealthRoutes');
@@ -115,6 +117,8 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/admin-settings', adminSettingsRoutes);
+app.use('/api/admin/backups', backupRoutes);
+app.use('/api/admin/backup-settings', backupSettingsRoutes);
 app.use('/api/sync', syncRoutes);
 
 // Health check endpoint.

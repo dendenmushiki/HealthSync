@@ -13,6 +13,8 @@
     "migrate:fhsis-remarks": "node src/scripts/migrateFhsisRemarks.js",
     "migrate:account-security": "node src/scripts/migrateAccountSecurity.js",
     "migrate:offline-security": "node src/scripts/migrateOfflineSecurity.js",
+    "migrate:backups": "node src/scripts/migrateBackupTables.js",
+    "restore:backup": "node src/scripts/restoreBackup.js",
     "test": "node --test tests/*.test.js"
   },
   "keywords": [],

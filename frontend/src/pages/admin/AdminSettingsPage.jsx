@@ -49,7 +49,9 @@ import {
   Trash2,
   Upload,
   UserRound,
+  DatabaseBackup,
 } from 'lucide-react';
+import BackupTab from './BackupTab';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profile', Icon: UserRound },
@@ -58,6 +60,11 @@ const SECTIONS = [
   { id: 'notifications', label: 'Notifications', Icon: Bell },
   { id: 'privacy', label: 'Data & Privacy', Icon: LockKeyhole },
 ];
+
+const normalizeAdministratorRole = (role) => {
+  const normalized = String(role || '').trim().toLowerCase().replace(/[-_\s]+/g, '_');
+  return normalized === 'admin' || normalized === 'administrator';
+};
 
 const readCachedPreferences = () => {
   try {
@@ -238,11 +245,18 @@ const userAgentLabel = (userAgent = '') => {
 
 const AdminSettingsPage = () => {
   const { user, updateUser, logout, unlockOfflineAccess } = useContext(AuthContext);
+  const isAdministrator = normalizeAdministratorRole(user?.role);
+  const visibleSections = useMemo(
+    () => isAdministrator
+      ? [...SECTIONS, { id: 'backup', label: 'Backup', Icon: DatabaseBackup }]
+      : SECTIONS,
+    [isAdministrator]
+  );
   const { applyPreferences } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const selectedSection = SECTIONS.some(({ id }) => id === searchParams.get('tab'))
+  const selectedSection = visibleSections.some(({ id }) => id === searchParams.get('tab'))
     ? searchParams.get('tab') : 'profile';
   const fileInputRef = useRef(null);
   const tabsRef = useRef(null);
@@ -334,6 +348,7 @@ const AdminSettingsPage = () => {
     security: securityChanged,
     notifications: notificationsChanged,
     privacy: false,
+    backup: false,
   }), [appearanceChanged, notificationsChanged, photoFile, profileChanged, securityChanged]);
   const activeSectionDirty = Boolean(dirtyBySection[selectedSection]);
   const hasUnsavedChanges = Object.values(dirtyBySection).some(Boolean);
@@ -443,6 +458,12 @@ const AdminSettingsPage = () => {
   }, [location]);
 
   useEffect(() => {
+    if (searchParams.get('tab') === 'backup' && !isAdministrator) {
+      navigate('/not-authorized', { replace: true });
+    }
+  }, [isAdministrator, navigate, searchParams]);
+
+  useEffect(() => {
     const activeTab = tabsRef.current?.querySelector('[role="tab"][aria-selected="true"]');
     activeTab?.scrollIntoView?.({
       behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -531,13 +552,13 @@ const AdminSettingsPage = () => {
 
   const handleTabKeyDown = (event, index) => {
     let targetIndex = index;
-    if (event.key === 'ArrowRight') targetIndex = (index + 1) % SECTIONS.length;
-    else if (event.key === 'ArrowLeft') targetIndex = (index - 1 + SECTIONS.length) % SECTIONS.length;
+    if (event.key === 'ArrowRight') targetIndex = (index + 1) % visibleSections.length;
+    else if (event.key === 'ArrowLeft') targetIndex = (index - 1 + visibleSections.length) % visibleSections.length;
     else if (event.key === 'Home') targetIndex = 0;
-    else if (event.key === 'End') targetIndex = SECTIONS.length - 1;
+    else if (event.key === 'End') targetIndex = visibleSections.length - 1;
     else return;
     event.preventDefault();
-    const target = SECTIONS[targetIndex];
+    const target = visibleSections[targetIndex];
     tabsRef.current?.querySelector(`#settings-tab-${target.id}`)?.focus();
     changeSection(target.id);
   };
@@ -1014,7 +1035,7 @@ const AdminSettingsPage = () => {
 
       <div className="hs-settings-tabs-wrap">
         <nav ref={tabsRef} className="hs-settings-tabs" aria-label="Settings sections" role="tablist">
-          {SECTIONS.map(({ id, label, Icon }, index) => (
+          {visibleSections.map(({ id, label, Icon }, index) => (
             <button
               key={id}
               id={`settings-tab-${id}`}
@@ -1035,7 +1056,7 @@ const AdminSettingsPage = () => {
       </div>
 
       <div className="hs-settings-panels" aria-live="polite">
-        {SECTIONS.map(({ id }) => (
+        {visibleSections.map(({ id }) => (
           <div
             key={id}
             id={`settings-panel-${id}`}
@@ -1378,6 +1399,8 @@ const AdminSettingsPage = () => {
                   </div>
                   <div className="hs-settings-info-note"><Bell size={17} aria-hidden="true" />Notifications appear in the in-app bell and are stored on this device. Push and email notifications are not enabled.</div>
                 </SettingCard>}
+
+                {selectedSection === 'backup' && isAdministrator && <BackupTab />}
 
                 {selectedSection === 'privacy' && <>
                   <SettingCard title="Your privacy" description="How HealthSync protects information entrusted to the barangay." icon={ShieldCheck}>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render as testingLibraryRender, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render as testingLibraryRender, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
 import { ThemeProvider } from '../../context/ThemeContext';
@@ -123,6 +123,66 @@ test('loads and saves contact number and email from Profile settings', async () 
     contact_number: '+63 917-555-0101',
     email: 'updated@example.com',
   }));
+});
+
+test('shows Backup only to Administrator accounts', async () => {
+  api.get.mockImplementation((path) => {
+    if (path === '/admin-settings/account') {
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: {
+            profile: { full_name: 'Admin User', username: 'admin', contact_number: '', email: '' },
+            preferences: {},
+            loginHistory: [],
+          },
+        },
+      });
+    }
+    if (path === '/admin/backups/status') {
+      return Promise.resolve({ data: { success: true, data: {
+        lastBackupAt: null,
+        daysSinceLastBackup: null,
+        rowCountsByArea: {},
+        keyHealth: { configured: true, activeKeyId: 'v1' },
+        reminder: { enabled: true, thresholdDays: 7, due: true },
+      } } });
+    }
+    if (path === '/admin/backup-settings') {
+      return Promise.resolve({ data: { success: true, data: {
+        reminderEnabled: true,
+        reminderThresholdDays: 7,
+        includeUploadsDefault: false,
+      } } });
+    }
+    if (path === '/admin/backups') {
+      return Promise.resolve({ data: { success: true, data: { items: [], page: 1, pageSize: 20, total: 0 } } });
+    }
+    return Promise.resolve({ data: { success: true, data: {} } });
+  });
+
+  const admin = { ...user, user_id: 8, username: 'admin', role: 'Administrator', full_name: 'Admin User' };
+  render(
+    <MemoryRouter initialEntries={['/admin-settings?tab=backup']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <AuthContext.Provider value={{ user: admin, updateUser: jest.fn(), logout: jest.fn(), unlockOfflineAccess: jest.fn() }}>
+        <AdminSettingsPage />
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+
+  expect(await screen.findByRole('tab', { name: 'Backup' })).toHaveAttribute('aria-selected', 'true');
+  expect(await screen.findByRole('heading', { name: 'Create backup' })).toBeInTheDocument();
+
+  cleanup();
+  render(
+    <MemoryRouter initialEntries={['/admin-settings?tab=profile']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <AuthContext.Provider value={{ user, updateUser: jest.fn(), logout: jest.fn(), unlockOfflineAccess: jest.fn() }}>
+        <AdminSettingsPage />
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+  expect(await screen.findByRole('tab', { name: 'Profile' })).toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: 'Backup' })).not.toBeInTheDocument();
 });
 
 test('renders URL-backed keyboard-accessible tabs without the old mini sidebar', async () => {
