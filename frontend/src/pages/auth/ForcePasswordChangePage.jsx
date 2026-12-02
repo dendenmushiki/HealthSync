@@ -118,10 +118,10 @@ const ForcePasswordChangePage = () => {
   const [setupUser, setSetupUser] = useState(null);
 
   useEffect(() => {
-    if (user && !user.must_change_password && !user.offline_pin_setup_required && !complete) {
+    if (user && !user.must_change_password && !user.offline_pin_setup_required && !complete && !busy) {
       navigate(user.role === 'admin' ? '/admin-dashboard' : '/dashboard', { replace: true });
     }
-  }, [complete, navigate, user]);
+  }, [busy, complete, navigate, user]);
 
   const requirements = useMemo(() => getPasswordRules(password), [password]);
   const setupRequired = Boolean(user?.offline_pin_setup_required);
@@ -158,6 +158,10 @@ const ForcePasswordChangePage = () => {
         setPinConfirmation('');
         setCurrentPin('');
         setCurrentPassword('');
+        if (passwordUpdated) {
+          navigate(user?.role === 'admin' ? '/admin-dashboard' : '/dashboard', { replace: true });
+          return;
+        }
         if (!setupRequired) {
           navigate(user?.role === 'admin' ? '/admin-dashboard' : '/dashboard', { replace: true });
           return;
@@ -186,11 +190,12 @@ const ForcePasswordChangePage = () => {
           return;
         }
       } else {
-        await completePasswordChange(response.data.data.token, response.data.data.user, password, password);
+        const ready = await completePasswordChange(response.data.data.token, response.data.data.user, password, password);
+        if (!ready) throw new Error(offlineVaultError || 'Password setup could not be completed. Retry before continuing.');
       }
       setPassword('');
       setConfirmation('');
-      setComplete(true);
+      navigate(response.data.data.user?.role === 'admin' ? '/admin-dashboard' : '/dashboard', { replace: true });
     } catch (requestError) {
       setError(requestError.message || 'Unable to change password.');
     } finally {
@@ -219,7 +224,7 @@ const ForcePasswordChangePage = () => {
   ) : null;
 
   return (
-    <AuthScreen size="password">
+    <AuthScreen size="password" showThemeToggle={false}>
       <section className="hs-force-card" aria-labelledby="hs-force-title">
         <header className="hs-force-brand"><img src="/images/healthsynclogo.png" alt="HealthSync logo" /><span>HealthSync</span></header>
         {complete ? (

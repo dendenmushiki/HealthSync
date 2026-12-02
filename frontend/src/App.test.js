@@ -122,6 +122,65 @@ test('renders the HealthSync login screen by default', () => {
   expect(screen.getAllByText(/Welcome back/i).length).toBeGreaterThan(0);
 });
 
+test('does not render a PIN screen while auth state is unresolved', () => {
+  localStorage.clear();
+  const { container } = render(
+    <AuthContext.Provider value={{
+      user: { user_id: 7, role: 'bhw', offline_pin_setup_required: true },
+      loading: true,
+      token: null,
+      offlineVaultReady: false,
+      offlineVaultNeedsUnlock: true,
+    }}>
+      <MemoryRouter initialEntries={['/dashboard']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <AppContent />
+      </MemoryRouter>
+    </AuthContext.Provider>
+  );
+
+  expect(screen.queryByLabelText('PIN digit 1 of 6')).not.toBeInTheDocument();
+  expect(container.querySelector('.hs-lock-screen')).not.toBeInTheDocument();
+});
+
+test('routes a resolved user without a PIN to PIN setup', () => {
+  localStorage.clear();
+  const user = {
+    user_id: 7,
+    role: 'bhw',
+    must_change_password: false,
+    offline_pin_setup_required: true,
+    offline_pin_enrolled: false,
+    offline_account_pin_enrolled: false,
+  };
+
+  render(
+    <AuthContext.Provider value={{
+      user,
+      loading: false,
+      token: 'server-token',
+      offlineVaultReady: false,
+      offlineVaultNeedsUnlock: false,
+      offlineVaultMigrationRequired: false,
+      offlineVaultError: null,
+      sessionCleanupError: null,
+      completePasswordChange: jest.fn(),
+      updateUser: jest.fn(),
+      unlockOfflineAccess: jest.fn(),
+      logout: jest.fn(),
+      lockOfflineAccess: jest.fn(),
+      lockForAccountSwitch: jest.fn(),
+    }}>
+      <MemoryRouter initialEntries={['/dashboard']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <AppContent />
+      </MemoryRouter>
+    </AuthContext.Provider>
+  );
+
+  expect(screen.getByRole('heading', { name: 'Set your offline PIN' })).toBeInTheDocument();
+  expect(within(screen.getByRole('group', { name: 'Six-digit PIN' }))
+    .getByLabelText('PIN digit 1 of 6')).toBeInTheDocument();
+});
+
 test('does not require the offline PIN after an online sign-in', async () => {
   localStorage.clear();
   localStorage.setItem('hs_offline_device_id', 'device-local');

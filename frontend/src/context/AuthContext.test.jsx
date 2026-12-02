@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AuthContext, AuthProvider } from './AuthContext';
 import idb from '../services/offline/indexedDbService';
 import {
@@ -110,6 +110,24 @@ function AuthControls() {
         );
         setPasswordChanged(true);
       }}>Complete offline PIN reset</button>
+      <button type="button" onClick={async () => {
+        await auth.completePasswordChange(
+          'server-token-first',
+          {
+            user_id: 7,
+            role: 'bhw',
+            username: 'first',
+            device_id: 'device-local',
+            must_change_password: false,
+            offline_pin_setup_required: true,
+            offline_pin_enrolled: false,
+            offline_account_pin_enrolled: false,
+          },
+          '000042',
+          'NewCorrectHorseBattery9!'
+        );
+        setPasswordChanged(true);
+      }}>Complete first-login PIN setup</button>
       <button type="button" onClick={() => auth.unlockOfflineAccess('CorrectHorseBattery9!')}>Unlock offline vault</button>
       <button type="button" onClick={() => auth.unlockOfflineAccess('000042')}>Migrate legacy vault</button>
       <button type="button" onClick={async () => {
@@ -130,6 +148,9 @@ function AuthControls() {
       <output data-testid="vault-migration">{String(auth.offlineVaultMigrationRequired)}</output>
       <output data-testid="needs-unlock">{String(auth.offlineVaultNeedsUnlock)}</output>
       <output data-testid="user-id">{String(auth.user?.user_id || '')}</output>
+      <output data-testid="must-change-password">{String(Boolean(auth.user?.must_change_password))}</output>
+      <output data-testid="pin-setup-required">{String(Boolean(auth.user?.offline_pin_setup_required))}</output>
+      <output data-testid="pin-enrolled">{String(Boolean(auth.user?.offline_pin_enrolled))}</output>
       <output data-testid="cleanup-error">{String(auth.sessionCleanupError || '')}</output>
       <output data-testid="loading">{String(auth.loading)}</output>
       <output data-testid="password-changed">{String(passwordChanged)}</output>
@@ -239,6 +260,59 @@ test('prepares an encrypted sync queue on online login when this device has no o
     .toEqual(expect.objectContaining({ status: 'PENDING' }));
 });
 
+test('keeps interim password-change flags out of auth state until PIN setup is confirmed', async () => {
+  localStorage.setItem('hs_offline_device_id', 'device-local');
+  localStorage.setItem('hs_token', 'server-token-first');
+  localStorage.setItem('hs_user', JSON.stringify({
+    user_id: 7,
+    role: 'bhw',
+    username: 'first',
+    device_id: 'device-local',
+    must_change_password: true,
+    offline_pin_setup_required: true,
+  }));
+  let resolvePinSetup;
+  api.post.mockImplementationOnce(() => new Promise((resolve) => {
+    resolvePinSetup = resolve;
+  }));
+
+  render(<AuthProvider><AuthControls /></AuthProvider>);
+  await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('false'));
+  fireEvent.click(screen.getByRole('button', { name: 'Complete first-login PIN setup' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith(
+    '/auth/complete-offline-setup',
+    { pin: '000042' }
+  ));
+
+  expect(screen.getByTestId('must-change-password')).toHaveTextContent('true');
+  expect(screen.getByTestId('pin-setup-required')).toHaveTextContent('true');
+
+  await act(async () => {
+    resolvePinSetup({
+      data: {
+        success: true,
+        data: {
+          user: {
+            user_id: 7,
+            role: 'bhw',
+            username: 'first',
+            device_id: 'device-local',
+            must_change_password: false,
+            offline_pin_setup_required: false,
+            offline_pin_enrolled: true,
+            offline_account_pin_enrolled: true,
+          },
+        },
+      },
+    });
+  });
+
+  await waitFor(() => expect(screen.getByTestId('pin-enrolled')).toHaveTextContent('true'));
+  expect(screen.getByTestId('must-change-password')).toHaveTextContent('false');
+  expect(screen.getByTestId('pin-setup-required')).toHaveTextContent('false');
+  expect(screen.getByTestId('vault-ready')).toHaveTextContent('true');
+});
+
 test('rewraps the local vault with a reset PIN without losing its queued records', async () => {
   await createOfflineVault({
     userId: 7,
@@ -253,7 +327,23 @@ test('rewraps the local vault with a reset PIN without losing its queued records
     status: 'PENDING',
   });
   lockOfflineVault(7);
-  api.post.mockResolvedValue({ data: { success: true } });
+  api.post.mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        user: {
+          user_id: 7,
+          role: 'bhw',
+          username: 'first',
+          device_id: 'device-local',
+          must_change_password: false,
+          offline_pin_setup_required: false,
+          offline_pin_enrolled: true,
+          offline_account_pin_enrolled: true,
+        },
+      },
+    },
+  });
   render(<AuthProvider><AuthControls /></AuthProvider>);
 
   fireEvent.click(screen.getByRole('button', { name: 'Complete offline PIN reset' }));

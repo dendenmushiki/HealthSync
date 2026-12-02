@@ -141,10 +141,76 @@ test('PIN setup after an admin reset verifies the old credential before storing 
 
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.success, true);
+  assert.deepEqual(response.body.data.user, {
+    user_id: 2,
+    username: undefined,
+    role: undefined,
+    device_id: 'device-1',
+    must_change_password: false,
+    offline_pin_setup_required: false,
+    offline_pin_enrolled: true,
+    offline_account_pin_enrolled: true,
+  });
   const pinUpdate = queries.find(({ sql }) => sql.startsWith('UPDATE users SET offline_pin_setup_required = 0'));
   assert.ok(pinUpdate);
   assert.deepEqual(pinUpdate.params, ['hash:000456', 4, 2]);
   assert.ok(queries.some(({ sql }) => sql.startsWith('UPDATE offline_devices SET pin_version = 0')));
   assert.ok(queries.some(({ sql }) => sql.startsWith('UPDATE offline_devices SET pin_version = ?')));
   assert.equal(auditCalls[0].action, 'OFFLINE_PIN_RESET');
+});
+
+test('new PIN enrollment returns the updated flags needed by the authenticated client', async () => {
+  const queries = [];
+  const connection = {
+    async beginTransaction() {},
+    async commit() {},
+    async rollback() {},
+    release() {},
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql.startsWith('SELECT password, offline_pin_hash')) {
+        return [[{ password: 'account-password-hash', offline_pin_hash: null, offline_pin_version: 0 }]];
+      }
+      if (sql.startsWith('SELECT pin_hash, status')) {
+        return [[{ pin_hash: null, status: 'ACTIVE' }]];
+      }
+      if (sql.startsWith('SELECT device_id, status')) {
+        return [[{ device_id: 'device-1', status: 'ACTIVE' }]];
+      }
+      return [{ affectedRows: 1 }];
+    },
+  };
+  const { completePinSetup } = loadOfflineSecurityController(
+    { getConnection: async () => connection, query: async () => [[]] },
+    [],
+    { compare: async () => false, hash: async (value) => `hash:${value}` }
+  );
+  const response = createResponse();
+
+  await completePinSetup({
+    body: { pin: '000456' },
+    user: {
+      user_id: 2,
+      username: 'sample.user',
+      role: 'bhw',
+      device_id: 'device-1',
+      must_change_password: false,
+      offline_pin_setup_required: true,
+      offline_pin_enrolled: false,
+      offline_account_pin_enrolled: false,
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.body.data.user, {
+    user_id: 2,
+    username: 'sample.user',
+    role: 'bhw',
+    device_id: 'device-1',
+    must_change_password: false,
+    offline_pin_setup_required: false,
+    offline_pin_enrolled: true,
+    offline_account_pin_enrolled: true,
+  });
+  assert.ok(queries.some(({ sql }) => sql.startsWith('UPDATE users SET offline_pin_setup_required = 0')));
 });

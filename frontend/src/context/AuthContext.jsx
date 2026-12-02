@@ -1,4 +1,5 @@
 import React, { createContext, useState, useEffect, useCallback, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { login as apiLogin, setAuth, logout as apiLogout, getAuth, checkDeviceAuthorization } from '../services/auth/authService';
 import {
   clearOfflineSession,
@@ -22,6 +23,18 @@ import { migrateLegacyQueue } from '../services/offline/offlineQueueService';
 import api from '../services/api/apiClient';
 
 export const AuthContext = createContext();
+
+const getCompletedPinSetupUser = (previousUser, response) => {
+  const updatedUser = response.data?.data?.user;
+  if (!updatedUser ||
+      updatedUser.must_change_password !== false ||
+      updatedUser.offline_pin_setup_required !== false ||
+      updatedUser.offline_pin_enrolled !== true ||
+      updatedUser.offline_account_pin_enrolled !== true) {
+    throw new Error('PIN setup completed without verified account status.');
+  }
+  return { ...previousUser, ...updatedUser };
+};
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -469,12 +482,12 @@ export const AuthProvider = ({ children }) => {
 
   const completePasswordChange = useCallback(async (nextToken, nextUser, pin, onlinePassword, currentPin, currentPassword) => {
     let migrationPending = false;
+    let completedUser = null;
     const resettingExistingPin = Boolean(nextUser?.offline_pin_setup_required && nextUser.offline_account_pin_enrolled);
     setOfflineVaultReady(false);
     setOfflineVaultError(null);
     setAuth(nextToken, nextUser);
     setToken(nextToken);
-    setUser(nextUser);
     const passwordForWrapper = onlinePassword || pendingOnlinePassword.current;
     if (!nextUser?.offline_pin_setup_required) {
       if (nextUser?.offline_pin_enrolled) {
@@ -526,6 +539,11 @@ export const AuthProvider = ({ children }) => {
       if (!migrationPending) pendingOnlinePassword.current = null;
       if (isOfflineVaultUnlocked(nextUser.user_id)) setOfflinePinRequired(nextUser.user_id, false);
       setOfflineVaultError(null);
+      flushSync(() => {
+        setAuth(nextToken, nextUser);
+        setToken(nextToken);
+        setUser(nextUser);
+      });
       return true;
     }
     try {
@@ -558,6 +576,7 @@ export const AuthProvider = ({ children }) => {
           ...(currentPassword ? { current_password: currentPassword } : {}),
         });
         if (!response.data?.success) throw new Error(response.data?.message || 'Unable to save PIN enrollment.');
+        completedUser = getCompletedPinSetupUser(nextUser, response);
 
         if (metadata) {
           updated = await changeOfflineVaultCredential({ userId: ownerId, credential: pin, credentialType: 'pin' });
@@ -600,20 +619,19 @@ export const AuthProvider = ({ children }) => {
       if (!resettingExistingPin) {
         const response = await api.post('/auth/complete-offline-setup', { pin });
         if (!response.data?.success) throw new Error(response.data?.message || 'Unable to save PIN enrollment.');
+        completedUser = getCompletedPinSetupUser(nextUser, response);
       }
-      const completedUser = {
-        ...nextUser,
-        offline_pin_enrolled: true,
-        offline_account_pin_enrolled: true,
-        offline_pin_setup_required: false,
-      };
-      setAuth(nextToken, completedUser);
-      setUser(completedUser);
-      setOfflineVaultReady(true);
-      setOfflineVaultNeedsUnlock(false);
-      setOfflineVaultMigrationRequired(false);
+      if (!completedUser) throw new Error('PIN setup completed without updated account status.');
       pendingOnlinePassword.current = null;
       await migrateLegacyQueueSafely(ownerId, setOfflineVaultError);
+      flushSync(() => {
+        setAuth(nextToken, completedUser);
+        setToken(nextToken);
+        setUser(completedUser);
+        setOfflineVaultReady(true);
+        setOfflineVaultNeedsUnlock(false);
+        setOfflineVaultMigrationRequired(false);
+      });
       return true;
     } catch (error) {
       if (nextUser?.user_id !== undefined && !resettingExistingPin) lockOfflineVault(nextUser.user_id);

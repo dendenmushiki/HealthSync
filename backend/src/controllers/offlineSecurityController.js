@@ -11,6 +11,17 @@ const {
 
 const isPin = (pin) => typeof pin === 'string' && /^\d{6}$/.test(pin);
 
+const getCompletedPinSetupUser = (user) => ({
+  user_id: user.user_id,
+  username: user.username,
+  role: user.role,
+  device_id: user.device_id,
+  must_change_password: Boolean(user.must_change_password),
+  offline_pin_enrolled: true,
+  offline_account_pin_enrolled: true,
+  offline_pin_setup_required: false,
+});
+
 const setCurrentDevicePinVersion = async ({
   connection,
   userId,
@@ -88,7 +99,11 @@ const completePinSetup = async (req, res) => {
           "UPDATE offline_devices SET pin_version = ? WHERE device_id = ? AND user_id = ? AND status = 'ACTIVE'",
           [rows[0].offline_pin_version, req.user.device_id, req.user.user_id]
         );
-        return res.json({ success: true, message: 'PIN setup completed.' });
+        return res.json({
+          success: true,
+          message: 'PIN setup completed.',
+          data: { user: getCompletedPinSetupUser(req.user) },
+        });
       }
       return res.status(409).json({ success: false, message: 'PIN setup is not pending for this account.' });
     }
@@ -167,7 +182,11 @@ const completePinSetup = async (req, res) => {
             result: 'success',
             req,
           });
-          return res.json({ success: true, message: 'Offline PIN reset completed.' });
+          return res.json({
+            success: true,
+            message: 'Offline PIN reset completed.',
+            data: { user: getCompletedPinSetupUser(req.user) },
+          });
         }
 
         if (currentAccountPinHash && !accountPinMatches) {
@@ -223,7 +242,11 @@ const completePinSetup = async (req, res) => {
       result: 'success',
       req,
     });
-    return res.json({ success: true, message: 'PIN setup completed.' });
+    return res.json({
+      success: true,
+      message: 'PIN setup completed.',
+      data: { user: getCompletedPinSetupUser(req.user) },
+    });
   } catch (error) {
     const logger = require('../services/logger');
     logger.error('completePinSetup error', error);
