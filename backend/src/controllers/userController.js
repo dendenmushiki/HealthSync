@@ -4,6 +4,7 @@ const pool = require('../config/database');
 const logger = require('../services/logger');
 const { writeAudit } = require('../services/auditService');
 const { validatePassword } = require('../services/passwordPolicy');
+const { ensureAccountSecuritySchema, defaultPreferences } = require('../services/accountSecurityService');
 const { ensureUserManagementSchema } = require('../services/userManagementService');
 const { validateUserContactInfo } = require('../services/userProfileValidation');
 const configuredExpiryHours = Number.parseInt(process.env.TEMP_PASSWORD_EXPIRY_HOURS, 10);
@@ -263,6 +264,7 @@ const getUser = async (req, res) => {
 const createUser = async (req, res) => {
   try {
     await ensureUserManagementSchema();
+    await ensureAccountSecuritySchema();
     const identity = validateIdentity(req.body || {});
     const contactInfo = validateUserContactInfo(req.body || {}, { required: true });
     const fieldErrors = { ...identity.fieldErrors, ...contactInfo.fieldErrors };
@@ -280,6 +282,10 @@ const createUser = async (req, res) => {
         offline_pin_setup_required, temp_password_expires_at, created_by)
        VALUES (?, ?, ?, ?, ?, ?, 1, 1, 1, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ${TEMP_PASSWORD_EXPIRY_HOURS} HOUR), ?)`,
       [identity.name, identity.username, contactInfo.contact_number, contactInfo.email, passwordHash, identity.role, req.user.user_id]
+    );
+    await pool.query(
+      'INSERT INTO user_preferences (user_id, preferences) VALUES (?, ?)',
+      [result.insertId, JSON.stringify(defaultPreferences)]
     );
     const [rows] = await pool.query(
       `SELECT user_id, full_name, username, contact_number, email, role, is_active, must_change_password, temp_password_expires_at, created_at

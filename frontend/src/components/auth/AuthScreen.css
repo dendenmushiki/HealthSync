@@ -51,7 +51,7 @@ html[data-theme='dark'] .auth-screen {
 .auth-screen select:focus-visible,
 .auth-screen a:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--auth-focus);
+  box-shadow: 0 0 0 3px var(--auth-primary);
 }
 
 .auth-screen *,
@@ -59,7 +59,14 @@ html[data-theme='dark'] .auth-screen {
 .auth-screen *::after { box-sizing: border-box; }
 
 @media (max-width: 420px) {
-  .auth-screen { justify-content: flex-start; padding: 16px; }
+  .auth-screen {
+    justify-content: flex-start;
+    padding:
+      max(16px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -11,6 +11,12 @@ function loadUserController(pool, auditCalls) {
       if (request === '../config/database') return pool;
       if (request === '../services/logger') return { error: () => {} };
       if (request === '../services/auditService') return { writeAudit: async (entry) => auditCalls.push(entry) };
+      if (request === '../services/accountSecurityService') {
+        return {
+          ensureAccountSecuritySchema: async () => {},
+          defaultPreferences: { theme: 'light', textSize: 'default' },
+        };
+      }
       if (request === '../services/userManagementService') return { ensureUserManagementSchema: async () => {} };
     }
     return originalLoad.call(this, request, parent, isMain);
@@ -86,4 +92,44 @@ test('admin user updates change only the role and preserve role-change audit log
   assert.equal(auditCalls[0].action, 'role_changed');
   assert.deepEqual(auditCalls[0].old_data, { role: 'bhw' });
   assert.deepEqual(auditCalls[0].new_data, { role: 'official' });
+});
+
+test('newly created users receive light theme preferences', async () => {
+  const queries = [];
+  const auditCalls = [];
+  const pool = {
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql.startsWith('INSERT INTO users')) return [{ insertId: 42 }];
+      if (sql.startsWith('SELECT user_id, full_name')) {
+        return [[{
+          user_id: 42,
+          full_name: 'New User',
+          username: 'new.user',
+          role: 'bhw',
+        }]];
+      }
+      return [{ affectedRows: 1 }];
+    },
+  };
+  const { createUser } = loadUserController(pool, auditCalls);
+  const response = createResponse();
+
+  await createUser({
+    body: {
+      full_name: 'New User',
+      username: 'new.user',
+      role: 'bhw',
+      contact_number: '09123456789',
+      email: 'new.user@example.org',
+    },
+    user: { user_id: 1 },
+    get: () => '',
+  }, response);
+
+  assert.equal(response.statusCode, 201);
+  const preferencesInsert = queries.find(({ sql }) => sql.startsWith('INSERT INTO user_preferences'));
+  assert.ok(preferencesInsert);
+  assert.equal(JSON.parse(preferencesInsert.params[1]).theme, 'light');
+  assert.equal(auditCalls[0].action, 'user_created');
 });

@@ -33,6 +33,7 @@ test('exposes accessible credential fields and password visibility control', () 
   expect(password).toHaveAttribute('autocomplete', 'current-password');
   expect(password).toHaveAttribute('enterkeyhint', 'go');
   expect(screen.getByRole('form', { name: 'HEALTHSYNC PORTAL' })).toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Color theme' })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
   expect(password).toHaveAttribute('type', 'text');

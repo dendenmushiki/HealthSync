@@ -48,7 +48,7 @@ const ensureAccountSecuritySchema = async () => {
 };
 
 const defaultPreferences = {
-  theme: 'system',
+  theme: 'light',
   textSize: 'default',
   notifications: {
     nutritionAlerts: true,

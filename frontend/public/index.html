@@ -19,7 +19,7 @@
       (function () {
         try {
           var preferences = JSON.parse(localStorage.getItem('hs_preferences') || '{}');
-          var theme = preferences.theme || 'system';
+          var theme = ['light', 'dark', 'system'].indexOf(preferences.theme) >= 0 ? preferences.theme : 'light';
           var dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
           document.documentElement.dataset.theme = dark ? 'dark' : 'light';
           document.documentElement.dataset.themePreference = theme;
@@ -31,6 +31,7 @@
           document.documentElement.style.setProperty('--hs-font-scale', scales[preferences.textSize] || '1');
         } catch (error) {
           document.documentElement.dataset.theme = 'light';
+          document.documentElement.dataset.themePreference = 'light';
           document.documentElement.dataset.textSize = 'default';
           document.documentElement.style.setProperty('color-scheme', 'light');
           document.documentElement.style.setProperty('--hs-font-scale', '1');

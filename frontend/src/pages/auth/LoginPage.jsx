@@ -2,7 +2,6 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from 'rea
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
 import StatusBanner from '../../components/common/StatusBanner';
-import ThemeToggle from '../../components/common/ThemeToggle';
 import { getFriendlyError } from '../../utils/apiErrorMessages';
 import TermsPrivacyModal from './TermsPrivacyModal';
 import { useLoginTransition } from '../../components/auth/LoginTransitionContext';
@@ -109,7 +108,6 @@ const LoginPage = () => {
 
   return (
     <main className="login-page-shell">
-      <ThemeToggle className="theme-toggle--standalone" />
       <section className="login-context-panel" aria-label="About HealthSync">
         <div className="login-context-inner">
           <header className="login-brand-header">

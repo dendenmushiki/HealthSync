@@ -83,7 +83,7 @@ const RequirementsList = ({ rules }) => {
     ['bcryptLimit', `No more than ${PASSWORD_MAX_BYTES} UTF-8 bytes`],
   ];
   return (
-    <ul id="hs-password-rules" className="hs-force-rules">
+    <ul id="hs-password-rules" className="hs-force-rules" aria-live="polite">
       {items.map(([key, text]) => {
         const exceededBytes = key === 'bcryptLimit' && !rules[key];
         const Icon = exceededBytes ? XCircle : rules[key] ? CheckCircle2 : Circle;

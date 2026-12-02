@@ -21,6 +21,34 @@ afterEach(() => {
   else delete window.matchMedia;
 });
 
+test('defaults to light when no theme preference is stored', () => {
+  window.matchMedia = jest.fn(() => ({ matches: true }));
+  window.localStorage.setItem('hs_preferences', JSON.stringify({ textSize: 'large' }));
+
+  render(
+    <ThemeProvider>
+      <ThemeToggle />
+    </ThemeProvider>
+  );
+
+  expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+  expect(screen.getByRole('combobox', { name: 'Color theme' })).toHaveValue('light');
+  expect(JSON.parse(window.localStorage.getItem('hs_preferences'))).toEqual({ textSize: 'large' });
+});
+
+test('keeps an explicitly saved dark preference', () => {
+  window.localStorage.setItem('hs_preferences', JSON.stringify({ theme: 'dark' }));
+
+  render(
+    <ThemeProvider>
+      <ThemeToggle />
+    </ThemeProvider>
+  );
+
+  expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+  expect(screen.getByRole('combobox', { name: 'Color theme' })).toHaveValue('dark');
+});
+
 test('theme selection is persisted and updates the document theme and browser theme color', () => {
   const getComputedStyle = jest.spyOn(window, 'getComputedStyle').mockImplementation(() => ({
     getPropertyValue: () => 'page-token',

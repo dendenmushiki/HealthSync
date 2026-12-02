@@ -6,7 +6,7 @@ const FONT_SCALES = { small: '0.875', default: '1', large: '1.125', 'extra-large
 const ThemeContext = createContext(null);
 
 export const DEFAULT_PREFERENCES = {
-  theme: 'system',
+  theme: 'light',
   textSize: 'default',
   notifications: {
     nutritionAlerts: true,
@@ -34,7 +34,7 @@ function resolveTheme(preference) {
 
 export function applyThemePreferences(preferences = {}) {
   const storedPreferences = preferences && typeof preferences === 'object' ? preferences : {};
-  const preference = THEME_VALUES.has(storedPreferences.theme) ? storedPreferences.theme : 'system';
+  const preference = THEME_VALUES.has(storedPreferences.theme) ? storedPreferences.theme : 'light';
   const resolvedTheme = resolveTheme(preference);
   const textSize = storedPreferences.textSize || 'default';
   const root = document.documentElement;
@@ -60,12 +60,7 @@ export function persistPreferences(preferences) {
 }
 
 export function ThemeProvider({ children }) {
-  const [themeState, setThemeState] = useState(() => ({
-    themePreference: THEME_VALUES.has(document.documentElement.dataset.themePreference)
-      ? document.documentElement.dataset.themePreference
-      : 'system',
-    resolvedTheme: document.documentElement.dataset.theme || 'light',
-  }));
+  const [themeState, setThemeState] = useState(() => applyThemePreferences(readPreferences()));
 
   const applyPreferences = useCallback((preferences) => {
     setThemeState(applyThemePreferences(preferences));
