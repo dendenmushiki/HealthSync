@@ -1,4 +1,4 @@
-const CACHE_NAME = 'healthsync-shell-v1';
+const CACHE_NAME = 'healthsync-shell-v2';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -17,7 +17,13 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys().then((cacheNames) => Promise.all(
+      cacheNames
+        .filter((cacheName) => cacheName.startsWith('healthsync-shell-') && cacheName !== CACHE_NAME)
+        .map((cacheName) => caches.delete(cacheName))
+    )).then(() => self.clients.claim())
+  );
 });
 
 // Intercept requests and serve from cache where appropriate
