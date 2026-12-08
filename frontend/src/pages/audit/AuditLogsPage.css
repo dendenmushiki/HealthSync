@@ -742,3 +742,7 @@ html[data-theme='dark'] .audit-empty-state > span { background: rgba(45,212,191,
   .healthsync-shell.audit-admin-shell .healthsync-sidebar { height: 100dvh; min-height: 100dvh; }
   .healthsync-shell.audit-admin-shell .healthsync-page-shell { height: auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
 }
+@media (max-width: 1279px) {
+  .healthsync-shell.audit-admin-shell .healthsync-sidebar { position: fixed; flex: 0 0 auto; width: min(300px, 86vw); }
+  .healthsync-shell.audit-admin-shell .healthsync-main { width: 100%; }
+}
