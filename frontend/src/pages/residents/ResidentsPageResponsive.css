@@ -220,6 +220,11 @@ html[data-theme='dark'] #root .residents-directory-page .resident-category-tabs 
   color: var(--text);
 }
 
+html[data-theme='dark'] #root .residents-directory-page .resident-category-tabs {
+  border-color: var(--border);
+  background: var(--surface-raised);
+}
+
 html[data-theme='dark'] #root .residents-directory-page .resident-category-tabs button[aria-selected='true'] {
   border-color: var(--accent);
   background: var(--accent);
