@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import OfflineUnlockScreen from './OfflineUnlockScreen';
 import { getPinAttemptStatus } from '../../services/offline/offlineVaultService';
+import { ThemeProvider } from '../../context/ThemeContext';
 
 jest.mock('../../services/offline/offlineVaultService', () => ({
   getPinAttemptStatus: jest.fn(),
@@ -10,41 +11,45 @@ jest.mock('../../services/offline/offlineVaultService', () => ({
 
 function CurrentPath() {
   const location = useLocation();
-  return <output data-testid="current-path">{location.pathname}</output>;
+  return <output data-testid="current-path">{`${location.pathname}${location.search}${location.hash}`}</output>;
 }
 
 function renderScreen({
   authorized = true,
   online = false,
+  returnPath = '',
   unlockOfflineAccess = jest.fn().mockResolvedValue(true),
   logout = jest.fn().mockResolvedValue(undefined),
 } = {}) {
   getPinAttemptStatus.mockResolvedValue({ maxAttempts: 5, lockoutDurationMinutes: 15, attemptsRemaining: 3, lockedUntil: 0 });
   const onUnlockTransition = jest.fn();
   render(
-    <MemoryRouter
-      initialEntries={['/login']}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
-      <Routes>
-        <Route
-          path="*"
-          element={(
-            <>
-              <OfflineUnlockScreen
-                user={{ user_id: 7, full_name: 'Juan Dela Cruz', role: 'bhw' }}
-                unlockOfflineAccess={unlockOfflineAccess}
-                logout={logout}
-                online={online}
-                authorized={authorized}
-                onUnlockTransition={onUnlockTransition}
-              />
-              <CurrentPath />
-            </>
-          )}
-        />
-      </Routes>
-    </MemoryRouter>
+    <ThemeProvider>
+      <MemoryRouter
+        initialEntries={['/login']}
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
+        <Routes>
+          <Route
+            path="*"
+            element={(
+              <>
+                <OfflineUnlockScreen
+                  user={{ user_id: 7, full_name: 'Juan Dela Cruz', role: 'bhw' }}
+                  unlockOfflineAccess={unlockOfflineAccess}
+                  logout={logout}
+                  online={online}
+                  authorized={authorized}
+                  returnPath={returnPath}
+                  onUnlockTransition={onUnlockTransition}
+                />
+                <CurrentPath />
+              </>
+            )}
+          />
+        </Routes>
+      </MemoryRouter>
+    </ThemeProvider>
   );
   return { logout, onUnlockTransition, unlockOfflineAccess };
 }
@@ -52,6 +57,22 @@ function renderScreen({
 beforeEach(() => {
   localStorage.clear();
   getPinAttemptStatus.mockReset();
+});
+
+test('returns to the exact saved route after PIN unlock', async () => {
+  const { unlockOfflineAccess } = renderScreen({
+    returnPath: '/health-records/clinical/42?tab=history#latest',
+  });
+  fireEvent.paste(screen.getByLabelText('PIN digit 1 of 6'), {
+    clipboardData: { getData: () => '004321' },
+  });
+
+  await waitFor(() => expect(unlockOfflineAccess).toHaveBeenCalledWith('004321'));
+  await waitFor(() => {
+    expect(screen.getByTestId('current-path')).toHaveTextContent(
+      '/health-records/clinical/42?tab=history#latest'
+    );
+  });
 });
 
 test('explains unavailable offline access without presenting a PIN form', () => {

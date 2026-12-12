@@ -48,6 +48,7 @@ export default function OfflineUnlockScreen({
   migrationRequired = false,
   offlineVaultError,
   onUnlockTransition = NOOP,
+  returnPath = '',
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -187,10 +188,10 @@ export default function OfflineUnlockScreen({
       await refreshAttemptStatus();
       setSuccess(true);
       setBusy(false);
-      const returnPath = location.state?.from?.pathname;
       const fallbackPath = user.role === 'admin' ? '/admin-dashboard' : '/dashboard';
-      const destination = returnPath && returnPath !== '/login'
-        ? returnPath
+      const requestedPath = returnPath || location.state?.from?.pathname;
+      const destination = requestedPath && requestedPath !== '/login'
+        ? requestedPath
         : location.pathname === '/login' ? fallbackPath : location.pathname;
       successTimerRef.current = window.setTimeout(() => {
         navigate(destination, { replace: true });
@@ -219,7 +220,7 @@ export default function OfflineUnlockScreen({
       busyRef.current = false;
       setBusy(false);
     }
-  }, [authorized, isLockedOut, location.pathname, location.state, navigate, onUnlockTransition, refreshAttemptStatus, unlockOfflineAccess, user]);
+  }, [authorized, isLockedOut, location.pathname, location.state, navigate, onUnlockTransition, refreshAttemptStatus, returnPath, unlockOfflineAccess, user]);
 
   const handleFormSubmit = (event) => {
     event.preventDefault();

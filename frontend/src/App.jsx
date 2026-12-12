@@ -44,7 +44,12 @@ import {
   X,
 } from 'lucide-react';
 import useSyncStatus, { SyncStatusProvider } from './services/offline/useSyncStatus';
-import { getOfflineSession } from './services/offline/offlineSessionService';
+import {
+  getLastOfflineActivity,
+  OFFLINE_PIN_IDLE_TIMEOUT_MS,
+  getOfflineSession,
+  recordOfflineSessionActivity,
+} from './services/offline/offlineSessionService';
 import { ThemeProvider } from './context/ThemeContext';
 import ThemeToggle from './components/common/ThemeToggle';
 import { LoginTransitionProvider, useLoginTransition } from './components/auth/LoginTransitionContext';
@@ -55,6 +60,25 @@ import './components/common/shared-components.css';
 import './pages/residents/ResidentsPageResponsive.css';
 import './pages/senior-citizens/SeniorRegistryResponsive.css';
 import './pages/health-records/HealthRecordsResponsive.css';
+
+const LAST_ROUTE_PREFIX = 'hs_last_visited_route:';
+
+function isRestorableRoute(route) {
+  if (typeof route !== 'string' || !route.startsWith('/') || route.startsWith('//')) return false;
+  try {
+    const parsed = new URL(route, window.location.origin);
+    return parsed.origin === window.location.origin &&
+      parsed.pathname !== '/login' &&
+      !parsed.pathname.startsWith('/change-password');
+  } catch (error) {
+    return false;
+  }
+}
+
+function getLastVisitedRoute(userId) {
+  const route = localStorage.getItem(`${LAST_ROUTE_PREFIX}${userId}`);
+  return isRestorableRoute(route) ? route : '';
+}
 
 const NotAuthorized = () => (
   <div className="container mt-4"><h3>Not authorized</h3><p>You do not have permission to view this page.</p></div>
@@ -157,6 +181,15 @@ function AppContentBody() {
     offlineGrant.deviceId === localStorage.getItem('hs_offline_device_id') &&
     user.offline_pin_enrolled && !user.must_change_password && !user.offline_pin_setup_required);
 
+  const userId = user?.user_id;
+  useEffect(() => {
+    if (userId === undefined || !offlineVaultReady) return;
+    const route = `${location.pathname}${location.search}${location.hash}`;
+    if (isRestorableRoute(route)) {
+      localStorage.setItem(`${LAST_ROUTE_PREFIX}${userId}`, route);
+    }
+  }, [location.hash, location.pathname, location.search, offlineVaultReady, userId]);
+
   useEffect(() => {
     const requirePasswordChange = () => {
       if (user && !user.must_change_password) updateUser({ ...user, must_change_password: true });
@@ -183,6 +216,7 @@ function AppContentBody() {
         authorized
         migrationRequired={offlineVaultMigrationRequired}
         offlineVaultError={offlineVaultError}
+        returnPath={getLastVisitedRoute(user.user_id)}
       />
     );
   }
@@ -196,6 +230,7 @@ function AppContentBody() {
         authorized={offlineAuthorized}
         migrationRequired={false}
         offlineVaultError={offlineVaultError}
+        returnPath={getLastVisitedRoute(user.user_id)}
       />
     );
   }
@@ -212,73 +247,62 @@ function AppContentBody() {
   return <><InactivityLockManager /><AppShell /></>;
 }
 
-function InactivityLockManager() {
+export function InactivityLockManager() {
   const { user, offlineVaultReady, lockOfflineAccess } = useContext(AuthContext);
-  const [countdown, setCountdown] = useState(null);
-  const resetTimerRef = useRef(() => {});
+  const lastActivityRef = useRef(Date.now());
+  const userId = user?.user_id;
+  const pinEnrolled = Boolean(user?.offline_pin_enrolled);
 
   useEffect(() => {
-    if (!user || !offlineVaultReady) return undefined;
+    if (userId === undefined || !offlineVaultReady || !pinEnrolled) return undefined;
     let idleTimer;
-    const resetTimer = () => {
+    let locked = false;
+    const checkInactivity = () => {
+      if (locked) return;
+      const remaining = OFFLINE_PIN_IDLE_TIMEOUT_MS - (Date.now() - lastActivityRef.current);
+      if (remaining <= 0) {
+        locked = true;
+        lockOfflineAccess({ requirePin: true });
+        return;
+      }
       window.clearTimeout(idleTimer);
-      setCountdown(null);
-      idleTimer = window.setTimeout(() => setCountdown(20), 5 * 60 * 1000);
+      idleTimer = window.setTimeout(checkInactivity, remaining);
     };
-    resetTimerRef.current = resetTimer;
-    const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'click'];
-    const handlePageHide = () => lockOfflineAccess({ broadcast: false, preserveSessionUnlock: true });
-    activityEvents.forEach((eventName) => window.addEventListener(eventName, resetTimer, { passive: true }));
-    window.addEventListener('pagehide', handlePageHide);
-    resetTimer();
+    const recordActivity = () => {
+      if (Date.now() - lastActivityRef.current >= OFFLINE_PIN_IDLE_TIMEOUT_MS) {
+        checkInactivity();
+        return;
+      }
+      lastActivityRef.current = Date.now();
+      recordOfflineSessionActivity(userId, lastActivityRef.current);
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(checkInactivity, OFFLINE_PIN_IDLE_TIMEOUT_MS);
+    };
+    const activityEvents = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel', 'click'];
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') checkInactivity();
+    };
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, recordActivity, { passive: true }));
+    window.addEventListener('focus', checkInactivity);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    const savedLastActivity = getLastOfflineActivity(userId);
+    lastActivityRef.current = savedLastActivity || Date.now();
+    if (savedLastActivity === null) {
+      recordOfflineSessionActivity(userId, lastActivityRef.current);
+    }
+    idleTimer = window.setTimeout(
+      checkInactivity,
+      Math.max(0, OFFLINE_PIN_IDLE_TIMEOUT_MS - (Date.now() - lastActivityRef.current))
+    );
     return () => {
       window.clearTimeout(idleTimer);
-      activityEvents.forEach((eventName) => window.removeEventListener(eventName, resetTimer));
-      window.removeEventListener('pagehide', handlePageHide);
+      activityEvents.forEach((eventName) => window.removeEventListener(eventName, recordActivity));
+      window.removeEventListener('focus', checkInactivity);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [lockOfflineAccess, offlineVaultReady, user]);
+  }, [lockOfflineAccess, offlineVaultReady, pinEnrolled, userId]);
 
-  useEffect(() => {
-    if (countdown === null) return undefined;
-    if (countdown <= 0) {
-      lockOfflineAccess({ requirePin: true });
-      setCountdown(null);
-      return undefined;
-    }
-    const timer = window.setTimeout(() => setCountdown((remaining) => remaining - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [countdown, lockOfflineAccess]);
-
-  if (countdown === null) return null;
-  return (
-    <div className="hs-inactivity-overlay">
-      <section className="hs-inactivity-modal" role="alertdialog" aria-modal="true" aria-labelledby="idle-lock-title" aria-describedby="idle-lock-description">
-        <header className="hs-inactivity-modal-heading">
-          <span className="hs-inactivity-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="8.5" />
-              <path d="M12 7v5l3.25 2" />
-            </svg>
-          </span>
-          <div>
-            <span className="hs-inactivity-eyebrow">Session security</span>
-            <h2 id="idle-lock-title">HealthSync will lock soon</h2>
-          </div>
-        </header>
-        <p id="idle-lock-description" className="hs-inactivity-description">
-          For your privacy, HealthSync locks automatically after inactivity.
-        </p>
-        <div className="hs-inactivity-countdown">
-          <strong>{countdown}</strong>
-          <span>seconds until lock</span>
-        </div>
-        <p className="hs-inactivity-guidance">Stay signed in to continue your work.</p>
-        <button type="button" className="hs-inactivity-button" onClick={() => resetTimerRef.current()}>
-          <span>Stay signed in</span><span aria-hidden="true">→</span>
-        </button>
-      </section>
-    </div>
-  );
+  return null;
 }
 
 function SessionSyncGuard() {

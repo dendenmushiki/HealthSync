@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import App from './App';
-import { AppContent } from './App.jsx';
+import { AppContent, InactivityLockManager } from './App.jsx';
 import DashboardPage from './pages/dashboard/DashboardPage';
 import api from './services/api/apiClient';
 import { AuthContext } from './context/AuthContext';
@@ -116,6 +116,11 @@ const officialUser = {
   role: 'official',
 };
 
+function CurrentRoute() {
+  const location = useLocation();
+  return <output data-testid="current-route">{`${location.pathname}${location.search}${location.hash}`}</output>;
+}
+
 test('renders the HealthSync login screen by default', () => {
   render(<App />);
   expect(screen.getAllByAltText(/HealthSync logo/i).length).toBeGreaterThan(0);
@@ -221,6 +226,53 @@ test('does not require the offline PIN after an online sign-in', async () => {
   expect(await screen.findByRole('link', { name: 'Settings' })).toBeInTheDocument();
   expect(screen.queryByLabelText('PIN digit 1 of 6')).not.toBeInTheDocument();
   localStorage.clear();
+});
+
+test('restores the saved route after PIN unlock', async () => {
+  localStorage.clear();
+  localStorage.setItem('hs_offline_device_id', 'device-local');
+  localStorage.setItem('hs_offline_session', JSON.stringify({
+    version: 2,
+    userId: '7',
+    role: 'bhw',
+    deviceId: 'device-local',
+    createdAt: Date.now(),
+  }));
+  localStorage.setItem(
+    'hs_last_visited_route:7',
+    '/health-records/clinical/42?tab=history#latest'
+  );
+  const unlockOfflineAccess = jest.fn().mockResolvedValue(true);
+  render(
+    <AuthContext.Provider value={{
+      user: { ...bhwUser, device_id: 'device-local', offline_pin_enrolled: true },
+      loading: false,
+      offlineVaultReady: false,
+      offlineVaultNeedsUnlock: true,
+      offlineVaultMigrationRequired: false,
+      offlineVaultError: null,
+      sessionCleanupError: null,
+      updateUser: jest.fn(),
+      unlockOfflineAccess,
+      logout: jest.fn(),
+      lockOfflineAccess: jest.fn(),
+      lockForAccountSwitch: jest.fn(),
+    }}>
+      <MemoryRouter initialEntries={['/login']}>
+        <AppContent />
+        <CurrentRoute />
+      </MemoryRouter>
+    </AuthContext.Provider>
+  );
+
+  fireEvent.paste(screen.getByLabelText('PIN digit 1 of 6'), {
+    clipboardData: { getData: () => '004321' },
+  });
+
+  await waitFor(() => expect(unlockOfflineAccess).toHaveBeenCalledWith('004321'));
+  await waitFor(() => expect(screen.getByTestId('current-route')).toHaveTextContent(
+    '/health-records/clinical/42?tab=history#latest'
+  ));
 });
 
 test('uses the existing unlock screen for a legacy PIN-only vault without a prepare workflow', async () => {
@@ -381,7 +433,7 @@ test('keeps content inert while the navigation drawer is open and exposes accoun
   localStorage.clear();
 });
 
-test('preserves the same-tab offline unlock across a page refresh', () => {
+test('does not lock on pagehide so a same-tab refresh can restore its unlock', () => {
   const lockOfflineAccess = jest.fn();
   render(
     <AuthContext.Provider value={{
@@ -406,11 +458,32 @@ test('preserves the same-tab offline unlock across a page refresh', () => {
 
   fireEvent(window, new Event('pagehide'));
 
-  expect(lockOfflineAccess).toHaveBeenCalledWith({
-    broadcast: false,
-    preserveSessionUnlock: true,
-  });
+  expect(lockOfflineAccess).not.toHaveBeenCalled();
   localStorage.clear();
+});
+
+test('locks at five minutes of inactivity', () => {
+  jest.useFakeTimers();
+  sessionStorage.clear();
+  const lockOfflineAccess = jest.fn();
+  try {
+    render(
+      <AuthContext.Provider value={{
+        user: { ...bhwUser, offline_pin_enrolled: true },
+        offlineVaultReady: true,
+        lockOfflineAccess,
+      }}>
+        <InactivityLockManager />
+      </AuthContext.Provider>
+    );
+
+    act(() => jest.advanceTimersByTime(5 * 60 * 1000 - 1));
+    expect(lockOfflineAccess).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(1));
+    expect(lockOfflineAccess).toHaveBeenCalledWith({ requirePin: true });
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('renders actual dashboard summary metrics and method-specific charts', async () => {

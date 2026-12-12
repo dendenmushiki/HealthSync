@@ -18,6 +18,7 @@ import {
   createOfflineSession,
   getOfflineSession,
   isOfflinePinRequired,
+  markOfflineSessionActive,
   setOfflinePinRequired,
 } from '../services/offline/offlineSessionService';
 
@@ -169,6 +170,7 @@ beforeAll(() => {
 beforeEach(() => {
   stores.clear();
   localStorage.clear();
+  sessionStorage.clear();
   lockOfflineVault();
   getAuth.mockImplementation(() => {
     const token = localStorage.getItem('hs_token');
@@ -214,6 +216,7 @@ beforeEach(() => {
 
 afterEach(() => {
   lockOfflineVault();
+  delete window.performance.getEntriesByType;
 });
 
 test('automatically unlocks a password-wrapped vault after online login', async () => {
@@ -436,6 +439,10 @@ test('keeps the encrypted offline queue unlocked after an online browser refresh
 test('restores same-tab offline access after refresh when the session key is retained', async () => {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
   sessionStorage.clear();
+  Object.defineProperty(window.performance, 'getEntriesByType', {
+    configurable: true,
+    value: (type) => (type === 'navigation' ? [{ type: 'reload' }] : []),
+  });
   localStorage.setItem('hs_offline_device_id', 'device-local');
   createOfflineSession({ userId: 7, role: 'bhw', deviceId: 'device-local' });
   await createOfflineVault({
@@ -444,6 +451,7 @@ test('restores same-tab offline access after refresh when the session key is ret
     credential: '000042',
     credentialType: 'pin',
   });
+  markOfflineSessionActive(7);
   localStorage.setItem('hs_token', 'stored-token');
   localStorage.setItem('hs_user', JSON.stringify({
     user_id: 7,
@@ -469,6 +477,41 @@ test('restores same-tab offline access after refresh when the session key is ret
   expect(isOfflineVaultUnlocked(7)).toBe(true);
   await expect(getOfflineRecord(7, 'offlineQueue', 'queued-operation'))
     .resolves.toEqual(expect.objectContaining({ status: 'PENDING' }));
+});
+
+test('requires a PIN after reopening an active PIN vault without clearing the offline grant', async () => {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+  Object.defineProperty(window.performance, 'getEntriesByType', {
+    configurable: true,
+    value: (type) => (type === 'navigation' ? [{ type: 'navigate' }] : []),
+  });
+  localStorage.setItem('hs_offline_device_id', 'device-local');
+  createOfflineSession({ userId: 7, role: 'bhw', deviceId: 'device-local' });
+  await createOfflineVault({
+    userId: 7,
+    role: 'bhw',
+    credential: '000042',
+    credentialType: 'pin',
+  });
+  markOfflineSessionActive(7);
+  localStorage.setItem('hs_token', 'stored-token');
+  localStorage.setItem('hs_user', JSON.stringify({
+    user_id: 7,
+    role: 'bhw',
+    device_id: 'device-local',
+    offline_pin_enrolled: true,
+  }));
+  sessionStorage.clear();
+  lockOfflineVault(7);
+
+  render(<AuthProvider><AuthControls /></AuthProvider>);
+
+  await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('false'));
+  expect(screen.getByTestId('needs-unlock')).toHaveTextContent('true');
+  expect(screen.getByTestId('vault-ready')).toHaveTextContent('false');
+  expect(isOfflinePinRequired(7)).toBe(true);
+  expect(localStorage.getItem('hs_token')).toBe('stored-token');
+  expect(getOfflineSession()).toEqual(expect.objectContaining({ userId: '7', role: 'bhw' }));
 });
 
 test('keeps restored offline access when the online session check loses connectivity', async () => {

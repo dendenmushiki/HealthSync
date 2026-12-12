@@ -5,7 +5,10 @@ import {
   clearOfflineSession,
   createOfflineSession,
   getOfflineSession,
+  isOfflineSessionIdleExpired,
   isOfflinePinRequired,
+  markOfflineSessionActive,
+  shouldRequirePinOnSessionStart,
   setOfflinePinRequired,
 } from '../services/offline/offlineSessionService';
 import {
@@ -64,7 +67,42 @@ export const AuthProvider = ({ children }) => {
         const ownerId = stored?.user?.user_id;
         const grantMatchesUser = ownerId !== undefined && ownerId !== null && grant &&
           String(grant.userId) === String(ownerId) && grant.role === stored.user.role;
-        const needsInactivityPin = grantMatchesUser && isOfflinePinRequired(ownerId);
+        let localVaultMetadata = null;
+        if (grantMatchesUser) {
+          try {
+            localVaultMetadata = await getOfflineVaultMetadata(ownerId);
+          } catch (error) {
+            if (active) {
+              setOfflineVaultError(error.message || 'The local offline vault could not be checked.');
+            }
+          }
+        }
+        const existingPinLock = Boolean(grantMatchesUser && isOfflinePinRequired(ownerId));
+        const canRestoreSessionUnlock = Boolean(
+          grantMatchesUser && stored.token && !existingPinLock &&
+          !stored.user.must_change_password && !stored.user.offline_pin_setup_required &&
+          hasOfflineVaultSessionUnlock({
+            userId: ownerId,
+            role: grant.role,
+            deviceId: grant.deviceId,
+          })
+        );
+        const lifecyclePinRequired = Boolean(
+          grantMatchesUser &&
+          localVaultMetadata?.credentialType === 'pin' &&
+          shouldRequirePinOnSessionStart(ownerId, canRestoreSessionUnlock)
+        );
+        const inactivityPinRequired = Boolean(
+          grantMatchesUser &&
+          localVaultMetadata?.credentialType === 'pin' &&
+          isOfflineSessionIdleExpired(ownerId)
+        );
+        if (lifecyclePinRequired || inactivityPinRequired) {
+          setOfflinePinRequired(ownerId, true);
+        }
+        const needsInactivityPin = Boolean(
+          grantMatchesUser && (existingPinLock || lifecyclePinRequired || inactivityPinRequired)
+        );
         const isOnline = typeof navigator === 'undefined' || navigator.onLine;
         if (stored?.user && (stored.token || grant)) {
           if (grant && !grantMatchesUser) {
@@ -76,15 +114,7 @@ export const AuthProvider = ({ children }) => {
             setToken(stored.token);
             setUser(stored.user);
             setOfflineVaultNeedsUnlock(Boolean(grantMatchesUser && needsInactivityPin));
-            const restoreSessionUnlock = Boolean(
-              grantMatchesUser && stored.token && !needsInactivityPin &&
-              !stored.user.must_change_password && !stored.user.offline_pin_setup_required &&
-              hasOfflineVaultSessionUnlock({
-                userId: ownerId,
-                role: grant.role,
-                deviceId: grant.deviceId,
-              })
-            );
+            const restoreSessionUnlock = Boolean(canRestoreSessionUnlock && !needsInactivityPin);
             if (needsInactivityPin) {
               lockOfflineVault(ownerId);
               setOfflineVaultReady(false);
@@ -143,6 +173,10 @@ export const AuthProvider = ({ children }) => {
               }
             } else {
               setOfflineVaultReady(Boolean(grantMatchesUser && isOfflineVaultUnlocked(ownerId)));
+              if (grantMatchesUser && isOfflineVaultUnlocked(ownerId) &&
+                  localVaultMetadata?.credentialType === 'pin') {
+                markOfflineSessionActive(ownerId);
+              }
             }
           }
         }
@@ -158,6 +192,25 @@ export const AuthProvider = ({ children }) => {
     initializeSession();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!offlineVaultReady || user?.user_id === undefined || !user?.offline_pin_enrolled) {
+      return undefined;
+    }
+    let active = true;
+    getOfflineVaultMetadata(user.user_id)
+      .then((metadata) => {
+        if (active && metadata?.credentialType === 'pin') {
+          markOfflineSessionActive(user.user_id);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setOfflineVaultError(error.message || 'The local offline vault could not be checked.');
+        }
+      });
+    return () => { active = false; };
+  }, [offlineVaultReady, user?.offline_pin_enrolled, user?.user_id]);
 
   const login = async (identifier, password) => {
     let migrationRequired = false;
