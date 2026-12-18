@@ -8,7 +8,11 @@ const logger = require('../services/logger');
 const SITIOS = require('../config/sitios');
 const { getManilaToday: getManilaDate } = require('../services/manilaDateService');
 const dashboardSummaryCache = require('../services/dashboardSummaryCache');
-const { classifyOperationTimbang, normalizeNutritionStatus } = require('../services/nutritionClassificationService');
+const {
+  classifyOperationTimbang,
+  normalizeNutritionStatus,
+  selectLatestNutritionAssessments
+} = require('../services/nutritionClassificationService');
 
 /**
  * Get dashboard summary statistics
@@ -286,15 +290,24 @@ const getSummary = async (req, res) => {
     const [adultNutrition] = await pool.query('SELECT bmi_category AS category, COUNT(*) AS count FROM adult_bmi_records WHERE bmi_category IS NOT NULL GROUP BY bmi_category');
     const [adolescentNutrition] = await pool.query('SELECT bmi_for_age_category AS category, COUNT(*) AS count FROM adolescent_bmi_records WHERE bmi_for_age_category IS NOT NULL GROUP BY bmi_for_age_category');
     const [nutritionRecordRows] = await pool.query(`
-      SELECT 'child' AS record_group, ota.wfa_status, ota.hfa_status, ota.wflh_status, NULL AS status
+      SELECT 'child' AS record_group, ot.resident_id, ot.date_recorded AS assessment_date,
+        ot.timbang_id AS record_id, ot.created_at,
+        ota.wfa_status, ota.hfa_status, ota.wflh_status, NULL AS status
       FROM operation_timbang ot
       LEFT JOIN operation_timbang_assessments ota ON ota.timbang_id = ot.timbang_id
+      WHERE ot.resident_id IS NOT NULL AND ot.date_recorded IS NOT NULL
       UNION ALL
-      SELECT 'adolescent' AS record_group, NULL, NULL, NULL, abr.bmi_for_age_category
+      SELECT 'adolescent' AS record_group, abr.resident_id, abr.record_date AS assessment_date,
+        abr.record_id, abr.created_at,
+        NULL AS wfa_status, NULL AS hfa_status, NULL AS wflh_status, abr.bmi_for_age_category AS status
       FROM adolescent_bmi_records abr
+      WHERE abr.resident_id IS NOT NULL AND abr.record_date IS NOT NULL
       UNION ALL
-      SELECT 'adult' AS record_group, NULL, NULL, NULL, adult.bmi_category
+      SELECT 'adult' AS record_group, adult.resident_id, adult.date_recorded AS assessment_date,
+        adult.bmi_id AS record_id, adult.created_at,
+        NULL AS wfa_status, NULL AS hfa_status, NULL AS wflh_status, adult.bmi_category AS status
       FROM adult_bmi_records adult
+      WHERE adult.resident_id IS NOT NULL AND adult.date_recorded IS NOT NULL
     `);
     const fixedCategories = ['Severely underweight','Moderately underweight','Underweight','Severely wasted/SAM','Moderately wasted/MAM','Thinness','Severe Thinness','Normal','Overweight','Obese','Tall','Moderately stunted','Severely stunted'];
     const normalizeNutrition = (rows) => {
@@ -305,7 +318,7 @@ const getSummary = async (req, res) => {
       return categories.map((category) => ({ category, count: map[category] || 0 }));
     };
     const nutritionByType = { child: new Map(), adolescent: new Map(), adult: new Map() };
-    (nutritionRecordRows || []).forEach((row) => {
+    selectLatestNutritionAssessments(nutritionRecordRows).forEach((row) => {
       const status = row.record_group === 'child'
         ? classifyOperationTimbang(row).status
         : normalizeNutritionStatus(row.status);

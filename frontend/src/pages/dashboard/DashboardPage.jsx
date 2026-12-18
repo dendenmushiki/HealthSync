@@ -402,7 +402,7 @@ function NutritionDonut({ nutrition }) {
     return () => window.cancelAnimationFrame(frameId);
   }, [signature]);
 
-  if (!total) return <EmptyChart>No nutritional status assessments are available.</EmptyChart>;
+  if (!total) return <EmptyChart>No residents with nutritional assessments are available.</EmptyChart>;
 
   let offset = 0;
   const segments = data.map((item) => {
@@ -414,7 +414,7 @@ function NutritionDonut({ nutrition }) {
 
   return (
     <div className="dashboard-nutrition-visual">
-      <div className="dashboard-donut" role="img" aria-label={`${formatCount(total)} total nutritional assessments`}>
+      <div className="dashboard-donut" role="img" aria-label={`${formatCount(total)} residents`}>
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <circle className="dashboard-donut-track" cx="50" cy="50" r="38" />
           {segments.map((item, index) => (
@@ -1003,7 +1003,7 @@ const DashboardPage = ({ onInitialLoad }) => {
           <section className="dashboard-analytics-grid" aria-label="Community health analytics">
             <ChartCard
               title="Nutritional Status Distribution"
-              subtitle="Recorded classifications"
+              subtitle="Distribution based on the latest nutritional assessment of each resident."
               icon="nutrition"
               className="dashboard-nutrition-card"
               index={6}

@@ -215,6 +215,7 @@ test('renders the redesigned dashboard panels with summary data from the server'
   renderDashboard();
 
   expect(await screen.findByRole('heading', { name: 'Nutritional Status Distribution' })).toBeInTheDocument();
+  expect(screen.getByText('Distribution based on the latest nutritional assessment of each resident.')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Monthly Nutrition Trends' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Operation Timbang Statistics' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Age Group Distribution' })).toBeInTheDocument();
@@ -226,7 +227,7 @@ test('renders the redesigned dashboard panels with summary data from the server'
   expect(screen.getByText('Normal child assessments')).toBeInTheDocument();
   expect(screen.getByText('Nutrition risk cases')).toBeInTheDocument();
   expect(screen.getByText('Registered seniors')).toBeInTheDocument();
-  expect(screen.getByRole('img', { name: '9 total nutritional assessments' })).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: '9 residents' })).toBeInTheDocument();
   expect(screen.getByText('55.6%')).toBeInTheDocument();
   expect(screen.getByText('Severely Underweight')).toBeInTheDocument();
   expect(screen.queryByRole('group', { name: 'Nutritional assessment method' })).not.toBeInTheDocument();

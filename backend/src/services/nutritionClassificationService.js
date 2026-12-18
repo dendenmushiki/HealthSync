@@ -131,9 +131,52 @@ function latestNutritionStatusSql(residentAlias = 'r') {
   END`;
 }
 
+function selectLatestNutritionAssessments(rows) {
+  const latestByResident = new Map();
+
+  (rows || []).forEach((row) => {
+    const residentId = row.resident_id === undefined || row.resident_id === null
+      ? null
+      : String(row.resident_id);
+    const assessmentDate = row.assessment_date instanceof Date
+      ? row.assessment_date.toISOString().slice(0, 10)
+      : String(row.assessment_date || '').slice(0, 10);
+    if (!residentId || !assessmentDate) return;
+
+    const createdAt = row.created_at instanceof Date
+      ? row.created_at.toISOString()
+      : String(row.created_at || '');
+    const recordId = Number(row.record_id || 0);
+    const sourceRank = row.record_group === 'adult' ? 3 : row.record_group === 'adolescent' ? 2 : 1;
+    const candidate = { ...row, resident_id: residentId, assessmentDate, createdAt, recordId, sourceRank };
+    const current = latestByResident.get(residentId);
+    if (!current) {
+      latestByResident.set(residentId, candidate);
+      return;
+    }
+
+    if (assessmentDate !== current.assessmentDate) {
+      if (assessmentDate > current.assessmentDate) latestByResident.set(residentId, candidate);
+      return;
+    }
+    if (createdAt !== current.createdAt) {
+      if (createdAt > current.createdAt) latestByResident.set(residentId, candidate);
+      return;
+    }
+    if (recordId !== current.recordId) {
+      if (recordId > current.recordId) latestByResident.set(residentId, candidate);
+      return;
+    }
+    if (sourceRank > current.sourceRank) latestByResident.set(residentId, candidate);
+  });
+
+  return [...latestByResident.values()];
+}
+
 module.exports = {
   classifyOperationTimbang,
   latestNutritionStatusSql,
   normalizeNutritionStatus,
-  operationTimbangStatusSql
+  operationTimbangStatusSql,
+  selectLatestNutritionAssessments
 };
