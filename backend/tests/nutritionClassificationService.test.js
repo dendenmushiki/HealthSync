@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   classifyOperationTimbang,
+  isNutritionRiskStatus,
   latestNutritionStatusSql,
   normalizeNutritionStatus,
   selectLatestNutritionAssessments
@@ -34,7 +35,40 @@ test('resident latest-status SQL uses the same worst-indicator selection', () =>
   assert.match(sql, /wfa_status/);
   assert.match(sql, /hfa_status/);
   assert.match(sql, /wflh_status/);
-  assert.match(sql, /ORDER BY ot\.date_recorded DESC, ot\.timbang_id DESC/);
+  assert.match(sql, /FROM adolescent_bmi_records abr/);
+  assert.match(sql, /FROM adult_bmi_records adult/);
+  assert.match(sql, /ORDER BY ranked_status DESC/);
+  assert.match(sql, /abr\.created_at DESC, abr\.record_id DESC/);
+  assert.match(sql, /adult\.created_at DESC, adult\.bmi_id DESC/);
+  assert.match(sql, /ot\.created_at DESC, ot\.timbang_id DESC/);
+  assert.doesNotMatch(sql, /TIMESTAMPDIFF\(YEAR/);
+});
+
+test('nutrition risk reflects the latest assessment status rather than historical risk', () => {
+  const [latest] = selectLatestNutritionAssessments([
+    {
+      record_group: 'child',
+      resident_id: 1,
+      assessment_date: '2025-01-10',
+      record_id: 10,
+      created_at: '2025-01-10 08:00:00',
+      wfa_status: 'Underweight',
+      hfa_status: null,
+      wflh_status: null
+    },
+    {
+      record_group: 'adult',
+      resident_id: 1,
+      assessment_date: '2025-03-10',
+      record_id: 20,
+      created_at: '2025-03-10 09:00:00',
+      status: 'Normal'
+    }
+  ]);
+
+  assert.equal(isNutritionRiskStatus(latest.status), false);
+  assert.equal(isNutritionRiskStatus('Severe Thinness'), true);
+  assert.equal(isNutritionRiskStatus('Normal'), false);
 });
 
 test('latest nutritional assessment is selected once per resident across all assessment types', () => {

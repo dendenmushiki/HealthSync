@@ -47,6 +47,8 @@ test('keeps a pending search when another filter is changed', async () => {
     await Promise.resolve();
   });
   expect(listSeniorCitizens).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('region', { name: 'Senior registry statistics' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Registered Seniors')).not.toBeInTheDocument();
 
   fireEvent.change(screen.getByRole('textbox', { name: 'Search senior registry' }), {
     target: { value: 'Ana' },

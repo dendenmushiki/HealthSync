@@ -224,7 +224,9 @@ test('renders the redesigned dashboard panels with summary data from the server'
   expect(screen.getByRole('heading', { name: 'Recent Activities' })).toBeInTheDocument();
   expect(screen.getByText('Registered residents')).toBeInTheDocument();
   expect(screen.getByText('Children monitored')).toBeInTheDocument();
-  expect(screen.getByText('Normal child assessments')).toBeInTheDocument();
+  expect(screen.getByText('Of 4 current under-5 residents weighed this year')).toBeInTheDocument();
+  expect(screen.getByText('Normal child residents')).toBeInTheDocument();
+  expect(screen.getByText('Latest Operation Timbang classification')).toBeInTheDocument();
   expect(screen.getByText('Nutrition risk cases')).toBeInTheDocument();
   expect(screen.getByText('Registered seniors')).toBeInTheDocument();
   expect(screen.getByRole('img', { name: '9 residents' })).toBeInTheDocument();

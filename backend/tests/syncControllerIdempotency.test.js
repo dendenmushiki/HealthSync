@@ -9,8 +9,10 @@ let processOperation;
 let handleSync;
 let listSyncActivity;
 let getSyncActivityDetails;
+let dashboardSummaryCacheClearCount;
 
 function installController() {
+  dashboardSummaryCacheClearCount = 0;
   processOperation = async () => ({ fromCache: false, response: { serverRecordId: 91 } });
   const activityRows = [{
     sync_activity_id: 42,
@@ -47,6 +49,9 @@ function installController() {
       };
     }
     if (request === '../config/database' && parent?.filename?.endsWith('\\controllers\\syncController.js')) return pool;
+    if (request === '../services/dashboardSummaryCache' && parent?.filename?.endsWith('\\controllers\\syncController.js')) {
+      return { clear: () => { dashboardSummaryCacheClearCount += 1; } };
+    }
     if (request === '../services/logger' && parent?.filename?.endsWith('\\controllers\\syncController.js')) {
       return { error: () => {} };
     }
@@ -141,6 +146,7 @@ test('binds new generic sync results to the authenticated account and request', 
   assert.equal(operationArgs.userId, 7);
   assert.equal(operationArgs.offlineSync, true);
   assert.equal(operationArgs.requestFingerprint, requestFingerprint(req));
+  assert.equal(dashboardSummaryCacheClearCount, 1);
   assert.deepEqual(res.body, { success: true, data: { serverRecordId: 91 } });
 });
 

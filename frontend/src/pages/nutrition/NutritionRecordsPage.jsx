@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Activity, AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, Baby, BellRing, CalendarDays,
-  CalendarPlus, ChevronDown, ClipboardList, Download, Eye, HeartPulse, Info,
+  Activity, AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, CalendarDays,
+  ChevronDown, ClipboardList, Download, Eye, HeartPulse, Info,
   Loader2, Plus, RotateCcw, Scale, Search, UserRound, X,
 } from 'lucide-react';
 import PageBanner from '../../components/common/PageBanner';
-import StatCard from '../../components/residents/StatCard';
 import Pagination from '../../components/common/Pagination';
 import ClassificationBadge from '../../components/nutrition/ClassificationBadge';
 import ResultPanel from '../../components/nutrition/ResultPanel';
@@ -341,17 +340,6 @@ const NutritionRecordsPage = () => {
         actions={<button type="button" className="nutrition-primary-button" onClick={() => window.dispatchEvent(new CustomEvent('healthsync:create-nutrition-record'))}><Plus size={17} strokeWidth={1.8} aria-hidden="true" />Create Record</button>}
       />
 
-      <section className="nutrition-kpi-grid" aria-label="Nutrition record statistics" aria-busy={loading}>
-        {loading && items.length === 0
-          ? [['Total Records', ClipboardList], ['Needs Follow-up', BellRing], ['Recorded This Month', CalendarPlus], ['Children This Year', Baby]].map(([label, Icon]) =>
-              <div className="nutrition-kpi-skeleton" key={label}><span><Icon size={18} /></span><i /><small>{label}</small></div>)
-          : <>
-              <button type="button" className="nutrition-kpi-button" onClick={() => updateParams({ type: '' }, true)} aria-label="View all nutrition records"><StatCard icon={ClipboardList} label="Total Records" value={counts.total} animateOnMount /></button>
-              <button type="button" className={`nutrition-kpi-button ${urlState.status === 'attention' ? 'active' : ''}`} onClick={() => updateParams({ status: urlState.status === 'attention' ? '' : 'attention' }, true)} aria-label="Filter records needing follow-up"><StatCard icon={BellRing} label="Needs Follow-up" value={counts.attention} animateOnMount /></button>
-              <button type="button" className="nutrition-kpi-button" onClick={() => updateParams({ from: `${getDateInputValueInTimeZone('Asia/Manila').slice(0, 7)}-01`, to: getDateInputValueInTimeZone('Asia/Manila') }, true)} aria-label="Filter records recorded this month"><StatCard icon={CalendarPlus} label="Recorded This Month" value={counts.month} animateOnMount /></button>
-              <button type="button" className="nutrition-kpi-button" onClick={() => updateParams({ type: 'Operation Timbang', from: `${new Date().getFullYear()}-01-01`, to: getDateInputValueInTimeZone('Asia/Manila') }, true)} aria-label="Filter children assessed this year"><StatCard icon={Baby} label="Children This Year" value={counts.childrenThisYear} animateOnMount /></button>
-            </>}
-      </section>
       <section className="nutrition-filter-card" aria-label="Nutrition record filters">
         <div className="nutrition-filter-row-a">
           <label className="nutrition-search" htmlFor="nutrition-record-search">

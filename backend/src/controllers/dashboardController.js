@@ -8,8 +8,11 @@ const logger = require('../services/logger');
 const SITIOS = require('../config/sitios');
 const { getManilaToday: getManilaDate } = require('../services/manilaDateService');
 const dashboardSummaryCache = require('../services/dashboardSummaryCache');
+const { MIN_ADULT_BMI_AGE_MONTHS } = require('../services/nutrition/ageService');
+const { MIN_AGE_MONTHS: MIN_ADOLESCENT_BMI_AGE_MONTHS } = require('../services/nutrition/whoReferenceService');
 const {
   classifyOperationTimbang,
+  isNutritionRiskStatus,
   normalizeNutritionStatus,
   selectLatestNutritionAssessments
 } = require('../services/nutritionClassificationService');
@@ -190,6 +193,8 @@ const getSummary = async (req, res) => {
         SUM(CASE WHEN sitio IS NULL OR TRIM(sitio)='' THEN 1 ELSE 0 END) AS no_sitio,
         SUM(TIMESTAMPDIFF(YEAR,birthdate,?) < 5) AS under5,
         SUM(TIMESTAMPDIFF(YEAR,birthdate,?) BETWEEN 5 AND 19) AS age5_19,
+        SUM(TIMESTAMPDIFF(MONTH,birthdate,?) BETWEEN ? AND ?) AS adolescent_bmi_eligible,
+        SUM(TIMESTAMPDIFF(MONTH,birthdate,?) >= ?) AS adult_bmi_eligible,
         SUM(TIMESTAMPDIFF(YEAR,birthdate,?) BETWEEN 20 AND 59) AS age20_59,
         SUM(TIMESTAMPDIFF(YEAR,birthdate,?) >= 60) AS age60_plus,
         SUM(TIMESTAMPDIFF(YEAR,birthdate,?) >= 60 AND NOT EXISTS
@@ -208,7 +213,22 @@ const getSummary = async (req, res) => {
           AND DATE(CONVERT_TZ(created_at, @@session.time_zone, '+08:00')) < ?) AS added_previous_month
       FROM residents
       WHERE birthdate IS NOT NULL OR resident_id IS NOT NULL
-    `, [today.text, today.text, today.text, today.text, today.text, currentMonth, currentMonth, previousMonth, currentMonth]);
+    `, [
+      today.text,
+      today.text,
+      today.text,
+      MIN_ADOLESCENT_BMI_AGE_MONTHS,
+      MIN_ADULT_BMI_AGE_MONTHS - 1,
+      today.text,
+      MIN_ADULT_BMI_AGE_MONTHS,
+      today.text,
+      today.text,
+      today.text,
+      currentMonth,
+      currentMonth,
+      previousMonth,
+      currentMonth
+    ]);
     const residentAudit = residentAuditRows[0] || {};
 
     const [ageSexRows] = await pool.query(`
@@ -285,10 +305,17 @@ const getSummary = async (req, res) => {
       WHERE TIMESTAMPDIFF(MONTH,birthdate,?) BETWEEN 0 AND 59`, [today.text]);
     const [[timbangWeighedRow]] = await pool.query(`SELECT COUNT(DISTINCT ot.resident_id) AS count
       FROM operation_timbang ot JOIN residents r ON r.resident_id=ot.resident_id
-      WHERE ot.date_recorded >= ? AND ot.date_recorded <= ? AND TIMESTAMPDIFF(MONTH,r.birthdate,ot.date_recorded) BETWEEN 0 AND 59`, [`${today.year}-01-01`, today.text]);
+      WHERE ot.date_recorded >= ? AND ot.date_recorded <= ?
+        AND TIMESTAMPDIFF(MONTH,r.birthdate,ot.date_recorded) BETWEEN 0 AND 59
+        AND TIMESTAMPDIFF(MONTH,r.birthdate,?) BETWEEN 0 AND 59`,
+    [`${today.year}-01-01`, today.text, today.text]);
 
-    const [adultNutrition] = await pool.query('SELECT bmi_category AS category, COUNT(*) AS count FROM adult_bmi_records WHERE bmi_category IS NOT NULL GROUP BY bmi_category');
-    const [adolescentNutrition] = await pool.query('SELECT bmi_for_age_category AS category, COUNT(*) AS count FROM adolescent_bmi_records WHERE bmi_for_age_category IS NOT NULL GROUP BY bmi_for_age_category');
+    const [[nutritionAssessmentCounts]] = await pool.query(`
+      SELECT
+        (SELECT COUNT(*) FROM operation_timbang_assessments) AS child,
+        (SELECT COUNT(*) FROM adolescent_bmi_records) AS adolescent,
+        (SELECT COUNT(*) FROM adult_bmi_records) AS adult
+    `);
     const [nutritionRecordRows] = await pool.query(`
       SELECT 'child' AS record_group, ot.resident_id, ot.date_recorded AS assessment_date,
         ot.timbang_id AS record_id, ot.created_at,
@@ -318,24 +345,19 @@ const getSummary = async (req, res) => {
       return categories.map((category) => ({ category, count: map[category] || 0 }));
     };
     const nutritionByType = { child: new Map(), adolescent: new Map(), adult: new Map() };
+    let nutritionCases = 0;
     selectLatestNutritionAssessments(nutritionRecordRows).forEach((row) => {
       const status = row.record_group === 'child'
         ? classifyOperationTimbang(row).status
         : normalizeNutritionStatus(row.status);
       if (!status) return;
+      if (isNutritionRiskStatus(status)) nutritionCases += 1;
       const counts = nutritionByType[row.record_group];
       counts.set(status, (counts.get(status) || 0) + 1);
     });
     const nutritionCounts = (counts) => normalizeNutrition(
       [...counts.entries()].map(([category, count]) => ({ category, count }))
     );
-
-    const [nutritionRiskRows] = await pool.query(`SELECT COUNT(DISTINCT resident_id) AS count FROM (
-      SELECT ot.resident_id FROM operation_timbang_assessments ota JOIN operation_timbang ot ON ot.timbang_id=ota.timbang_id
-      WHERE LOWER(COALESCE(ota.wfa_status,'')) LIKE '%underweight%' OR LOWER(COALESCE(ota.wflh_status,'')) LIKE '%wasted%' OR LOWER(COALESCE(ota.wflh_status,'')) LIKE '%obese%' OR LOWER(COALESCE(ota.wflh_status,'')) LIKE '%overweight%' OR LOWER(COALESCE(ota.hfa_status,'')) LIKE '%stunted%'
-      UNION SELECT resident_id FROM adolescent_bmi_records WHERE LOWER(COALESCE(bmi_for_age_category,'')) IN ('severe thinness','thinness','overweight','obese')
-      UNION SELECT resident_id FROM adult_bmi_records WHERE LOWER(COALESCE(bmi_category,'')) IN ('underweight','overweight','obese')
-    ) risk`);
 
     const recentActivity = await getRecentActivityItems();
 
@@ -397,12 +419,11 @@ const getSummary = async (req, res) => {
 
     const [[noContactRow]] = await pool.query(`SELECT COUNT(*) AS count FROM residents WHERE contact_no IS NULL OR TRIM(contact_no)=''`);
     const under5 = Number(residentAudit.under5 || 0);
-    const adultEligible = Math.max(0, Number(residentAudit.total || 0) - Number(residentAudit.under5 || 0) - Math.max(0, Number(residentAudit.age5_19 || 0)));
-    const adolescentEligible = Math.max(0, Number(residentAudit.age5_19 || 0));
+    const adultEligible = Number(residentAudit.adult_bmi_eligible || 0);
+    const adolescentEligible = Number(residentAudit.adolescent_bmi_eligible || 0);
     const eligibleThisYear = Number(timbangEligibleRow.count || 0);
     const weighedThisYear = Number(timbangWeighedRow.count || 0);
     const unregisteredSenior = Number(residentAudit.unregistered_seniors || 0);
-    const nutritionCases = Number(nutritionRiskRows[0]?.count || 0);
 
     const recordsCurrentPeriod = Object.values(trendMap).reduce((total, row) => total + Number(row.clinical || 0) + Number(row.child || 0) + Number(row.maternal || 0) + Number(row.immunization || 0), 0);
 
@@ -411,7 +432,7 @@ const getSummary = async (req, res) => {
     if (Number(seniorEmergencyRow.count || 0) > 0) attention.push({ severity:'medium', count:Number(seniorEmergencyRow.count), title:'Senior records need an emergency contact', description:'Review Senior Registry emergency contact details.', icon:'contact', filter:'/senior-citizens' });
     if (Number(residentAudit.no_sitio || 0) > 0) attention.push({ severity:'medium', count:Number(residentAudit.no_sitio), title:'Residents have no sitio recorded', description:'Complete area classification to improve location reports.', icon:'location', filter:'/residents?sitio=no-sitio' });
     if (Number(noContactRow.count || 0) > 0) attention.push({ severity:'medium', count:Number(noContactRow.count), title:'Residents have no contact number', description:'Contact information is missing from the resident directory.', icon:'contact', filter:'/residents?no_contact=1' });
-    if (nutritionCases > 0) attention.push({ severity:'high', count:nutritionCases, title:'Nutrition cases need follow-up', description:'Underweight, thinness, stunting, overweight, or obesity risk recorded.', icon:'nutrition', filter:'/nutrition' });
+    if (nutritionCases > 0) attention.push({ severity:'high', count:nutritionCases, title:'Nutrition cases need follow-up', description:'Latest nutritional assessment indicates underweight, thinness, stunting, overweight, or obesity risk.', icon:'nutrition', filter:'/nutrition' });
 
     const generatedAt = new Date().toISOString();
     const data = {
@@ -433,7 +454,11 @@ const getSummary = async (req, res) => {
         child:nutritionCounts(nutritionByType.child),
         adolescent:nutritionCounts(nutritionByType.adolescent),
         adult:nutritionCounts(nutritionByType.adult),
-        assessed:{ child:timbangRows.length, adolescent:adolescentNutrition.reduce((sum,row)=>sum+Number(row.count || 0),0), adult:adultNutrition.reduce((sum,row)=>sum+Number(row.count || 0),0) },
+        assessed:{
+          child:Number(nutritionAssessmentCounts.child || 0),
+          adolescent:Number(nutritionAssessmentCounts.adolescent || 0),
+          adult:Number(nutritionAssessmentCounts.adult || 0)
+        },
         eligible:{ child:under5, adolescent:adolescentEligible, adult:adultEligible }
       },
       sitio,

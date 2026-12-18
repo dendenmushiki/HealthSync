@@ -107,28 +107,55 @@ function operationTimbangStatusSql(alias = 'ota') {
 }
 
 function latestNutritionStatusSql(residentAlias = 'r') {
-  const ageYears = `TIMESTAMPDIFF(YEAR, ${residentAlias}.birthdate, CURDATE())`;
-  return `CASE
-    WHEN ${residentAlias}.birthdate IS NOT NULL AND ${ageYears} <= 5 THEN (
-      SELECT ${operationTimbangStatusSql('ota')}
+  const rankedStatus = (date, createdAt, recordId, sourceRank, status) => `CONCAT(
+      DATE_FORMAT(${date}, '%Y%m%d'),
+      COALESCE(DATE_FORMAT(${createdAt}, '%Y%m%d%H%i%s%f'), '00000000000000000000'),
+      LPAD(CAST(${recordId} AS CHAR), 20, '0'),
+      '${sourceRank}|',
+      COALESCE(${status}, '')
+    )`;
+  return `NULLIF(SUBSTRING_INDEX((
+    (SELECT ${rankedStatus('ot.date_recorded', 'ot.created_at', 'ot.timbang_id', 1, operationTimbangStatusSql('ota'))} AS ranked_status
       FROM operation_timbang ot
       LEFT JOIN operation_timbang_assessments ota ON ota.timbang_id = ot.timbang_id
-      WHERE ot.resident_id = ${residentAlias}.resident_id
-      ORDER BY ot.date_recorded DESC, ot.timbang_id DESC LIMIT 1
-    )
-    WHEN ${residentAlias}.birthdate IS NOT NULL AND ${ageYears} <= 19 THEN (
-      SELECT ${normalizedStatusSql('abr.bmi_for_age_category')}
+      WHERE ot.resident_id = ${residentAlias}.resident_id AND ot.date_recorded IS NOT NULL
+      ORDER BY ot.date_recorded DESC, ot.created_at DESC, ot.timbang_id DESC
+      LIMIT 1)
+    UNION ALL
+    (SELECT ${rankedStatus('abr.record_date', 'abr.created_at', 'abr.record_id', 2, normalizedStatusSql('abr.bmi_for_age_category'))} AS ranked_status
       FROM adolescent_bmi_records abr
-      WHERE abr.resident_id = ${residentAlias}.resident_id
-      ORDER BY abr.record_date DESC, abr.record_id DESC LIMIT 1
-    )
-    ELSE (
-      SELECT ${normalizedStatusSql('adult.bmi_category')}
+      WHERE abr.resident_id = ${residentAlias}.resident_id AND abr.record_date IS NOT NULL
+      ORDER BY abr.record_date DESC, abr.created_at DESC, abr.record_id DESC
+      LIMIT 1)
+    UNION ALL
+    (SELECT ${rankedStatus('adult.date_recorded', 'adult.created_at', 'adult.bmi_id', 3, normalizedStatusSql('adult.bmi_category'))} AS ranked_status
       FROM adult_bmi_records adult
-      WHERE adult.resident_id = ${residentAlias}.resident_id
-      ORDER BY adult.date_recorded DESC, adult.bmi_id DESC LIMIT 1
-    )
-  END`;
+      WHERE adult.resident_id = ${residentAlias}.resident_id AND adult.date_recorded IS NOT NULL
+      ORDER BY adult.date_recorded DESC, adult.created_at DESC, adult.bmi_id DESC
+      LIMIT 1)
+    ORDER BY ranked_status DESC
+    LIMIT 1), '|', -1), '')`;
+}
+
+const NUTRITION_RISK_STATUSES = new Set([
+  'underweight',
+  'severely underweight',
+  'moderately underweight',
+  'wasted',
+  'severely wasted/sam',
+  'moderately wasted/mam',
+  'stunted',
+  'moderately stunted',
+  'severely stunted',
+  'thinness',
+  'severe thinness',
+  'overweight',
+  'obese'
+]);
+
+function isNutritionRiskStatus(status) {
+  const normalized = normalizeNutritionStatus(status);
+  return Boolean(normalized && NUTRITION_RISK_STATUSES.has(normalized.toLowerCase()));
 }
 
 function selectLatestNutritionAssessments(rows) {
@@ -175,6 +202,7 @@ function selectLatestNutritionAssessments(rows) {
 
 module.exports = {
   classifyOperationTimbang,
+  isNutritionRiskStatus,
   latestNutritionStatusSql,
   normalizeNutritionStatus,
   operationTimbangStatusSql,

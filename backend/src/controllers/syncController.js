@@ -9,6 +9,7 @@ const {
 } = require('../services/syncService');
 const pool = require('../config/database');
 const logger = require('../services/logger');
+const dashboardSummaryCache = require('../services/dashboardSummaryCache');
 
 function getRequestFingerprint({ operation, module, table, payload }) {
   return crypto.createHash('sha256')
@@ -100,6 +101,7 @@ const handleSync = async (req, res) => {
     if (result.fromCache) {
       return cachedResponse(result.record);
     }
+    dashboardSummaryCache.clear();
     return res.json({ success: true, data: result.response });
   } catch (err) {
     if (err && err.name === 'ValidationError') {

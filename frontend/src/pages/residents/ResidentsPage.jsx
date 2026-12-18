@@ -5,7 +5,6 @@ import {
   Baby,
   Check,
   ChevronDown,
-  FileText,
   HeartPulse,
   MapPin,
   Search,
@@ -16,7 +15,6 @@ import {
 } from 'lucide-react';
 import ResidentsTable from '../../components/residents/ResidentsTable';
 import ResidentProfilePanel from '../../components/residents/ResidentProfilePanel';
-import StatCard from '../../components/residents/StatCard';
 import ResidentForm from './ResidentForm';
 import { getResidentStats, getResidents } from '../../services/api/residentService';
 import Pagination from '../../components/common/Pagination';
@@ -96,7 +94,6 @@ const ResidentsPage = () => {
   const [selectedResident, setSelectedResident] = useState(null);
   const [stats, setStats] = useState(null);
   const [statsError, setStatsError] = useState(null);
-  const [statsLoading, setStatsLoading] = useState(true);
   const [filterOptions, setFilterOptions] = useState({ sitios: [], genders: [], nutritionStatuses: [] });
   const searchRef = useRef(null);
   const tableTopRef = useRef(null);
@@ -162,7 +159,6 @@ const ResidentsPage = () => {
   }, [updateQueryParams, urlState]);
 
   const fetchStats = useCallback(async () => {
-    setStatsLoading(true);
     setStatsError(null);
     try {
       const response = await getResidentStats();
@@ -172,8 +168,6 @@ const ResidentsPage = () => {
     } catch (fetchError) {
       console.error('Unable to load resident statistics and filter options.', fetchError);
       setStatsError(fetchError);
-    } finally {
-      setStatsLoading(false);
     }
   }, []);
 
@@ -283,13 +277,6 @@ const ResidentsPage = () => {
         total={stats?.total ?? null}
       />
 
-      <section className="resident-stat-grid" aria-label="Resident statistics" aria-busy={statsLoading}>
-        <StatCard icon={Users} label="Total Residents" value={stats?.total} trend={stats?.trends?.total} />
-        <StatCard icon={Baby} label="Children (0-12 yrs)" value={stats?.children} trend={stats?.trends?.children} />
-        <StatCard icon={HeartPulse} label="Adults (13-59 yrs)" value={stats?.adults} trend={stats?.trends?.adults} />
-        <StatCard icon={Accessibility} label="Senior Citizens (60+)" value={stats?.seniors} trend={stats?.trends?.seniors} />
-        <StatCard icon={FileText} label="Record Completeness" value={stats?.recordCompleteness} suffix="%" />
-      </section>
       {statsError && <StatusBanner error={statsError} retry={fetchStats} />}
 
       <section className="residents-surface resident-records-surface" aria-label="Resident directory">

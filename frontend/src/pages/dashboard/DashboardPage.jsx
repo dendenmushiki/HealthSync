@@ -895,7 +895,7 @@ const DashboardPage = ({ onInitialLoad }) => {
   const kpis = currentStats?.kpis || {};
   const senior = kpis.seniorCitizens || {};
   const children = kpis.childrenUnder5 || {};
-  const normalChildAssessments = Array.isArray(currentStats?.nutrition?.child)
+  const normalChildResidents = Array.isArray(currentStats?.nutrition?.child)
     ? currentStats.nutrition.child
       .filter((item) => String(item.category || '').toLowerCase() === 'normal')
       .reduce((total, item) => total + (toCount(item.count) || 0), 0)
@@ -964,7 +964,7 @@ const DashboardPage = ({ onInitialLoad }) => {
               label="Children monitored"
               value={children.weighedThisYear}
               context={toCount(children.eligibleThisYear) !== null
-                ? `Of ${formatCount(children.eligibleThisYear)} age-eligible children weighed this year`
+                ? `Of ${formatCount(children.eligibleThisYear)} current under-5 residents weighed this year`
                 : 'Distinct children weighed this year'}
               icon="child"
               tone="teal"
@@ -972,9 +972,9 @@ const DashboardPage = ({ onInitialLoad }) => {
               index={1}
             />
             <KpiCard
-              label="Normal child assessments"
-              value={normalChildAssessments}
-              context="Weight-for-length/height classifications"
+              label="Normal child residents"
+              value={normalChildResidents}
+              context="Latest Operation Timbang classification"
               icon="nutrition"
               tone="green"
               to={isBhw ? '/nutrition' : undefined}
@@ -983,7 +983,7 @@ const DashboardPage = ({ onInitialLoad }) => {
             <KpiCard
               label="Nutrition risk cases"
               value={kpis.nutritionCases}
-              context="Residents with a recorded nutrition risk"
+              context="Residents whose latest assessment indicates risk"
               icon="nutrition"
               tone="amber"
               to={isBhw ? '/nutrition' : undefined}

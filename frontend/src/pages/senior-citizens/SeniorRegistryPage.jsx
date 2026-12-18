@@ -4,7 +4,6 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  Award,
   CalendarDays,
   CalendarRange,
   ChevronDown,
@@ -23,7 +22,6 @@ import {
 import PageBanner from '../../components/common/PageBanner';
 import Pagination from '../../components/common/Pagination';
 import MobileFilterSheet from '../../components/common/MobileFilterSheet';
-import StatCard from '../../components/residents/StatCard';
 import { listSeniorCitizens, getSeniorCitizen, createSeniorCitizen, updateSeniorCitizen, searchEligibleResidents, getNextSeniorId } from '../../services/api/seniorCitizenService';
 import { calculateAge, formatResidentName } from '../../utils/residentUtils';
 import { formatDateOnly, getLocalDateInputValue } from '../../utils/dateUtils';
@@ -176,7 +174,6 @@ export default function SeniorRegistryPage() {
   }, [location.search]);
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
-  const [stats, setStats] = useState(null);
   const [conditionOptions, setConditionOptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -211,7 +208,6 @@ export default function SeniorRegistryPage() {
       if (!response?.success) throw new Error(response?.message || 'Unable to load senior citizens');
       setItems(response.data.items || []);
       setTotal(Number(response.data.total || 0));
-      setStats(response.data.stats || null);
       setConditionOptions(response.data.filterOptions?.conditions || []);
     } catch (loadError) {
       setError(loadError?.response?.data?.message || loadError.message || 'Unable to load senior citizens');
@@ -376,13 +372,6 @@ export default function SeniorRegistryPage() {
         subtitle="Manage registrations and contact information for senior residents."
         actions={<Link className="senior-register-button" to="/senior-citizens/new"><UserPlus size={17} strokeWidth={1.8} aria-hidden="true" />Register senior</Link>}
       />
-
-      <section className="senior-stat-grid" aria-label="Senior registry statistics" aria-busy={loading}>
-        <StatCard icon={UsersRound} label="Registered Seniors" value={stats?.registered ?? null} />
-        <StatCard icon={Award} label="Aged 80+" value={stats?.age80Plus ?? null} />
-        <StatCard icon={Stethoscope} label="With Known Conditions" value={stats?.knownConditions ?? null} />
-        <StatCard icon={UserPlus} label="Registered This Month" value={stats?.registeredThisMonth ?? null} />
-      </section>
 
       {toast && <div className="senior-toast" role="status" aria-live="polite">{toast}</div>}
 

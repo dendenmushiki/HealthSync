@@ -86,11 +86,9 @@ beforeEach(() => {
 test('directory search, filter dropdowns, sorting, and pagination work', async () => {
   render(<BrowserRouter><ResidentsPage /></BrowserRouter>);
   expect(await screen.findByRole('heading', { name: 'Residents' })).toBeInTheDocument();
-  expect(screen.getByText('Total Residents')).toBeInTheDocument();
-  expect(screen.getByText('Children (0-12 yrs)')).toBeInTheDocument();
-  expect(screen.getByText('Adults (13-59 yrs)')).toBeInTheDocument();
-  expect(screen.getByText('Senior Citizens (60+)')).toBeInTheDocument();
-  expect(screen.getByText('Record Completeness')).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Resident statistics' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Children (0-12 yrs)')).not.toBeInTheDocument();
+  expect(screen.queryByText('Record Completeness')).not.toBeInTheDocument();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(getResidentSummary).not.toHaveBeenCalled();
   expect(await screen.findByText('Showing 1-10 of 26 residents')).toBeInTheDocument();
