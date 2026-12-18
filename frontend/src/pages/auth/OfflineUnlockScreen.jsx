@@ -14,6 +14,7 @@ import './OfflineUnlockScreen.css';
 const appVersion = appPackage.version;
 const EMPTY_PIN = { clear: () => {}, focusFirst: () => {}, getValue: () => '' };
 const NOOP = () => {};
+const UNLOCK_TIMEOUT_MS = 15000;
 
 function getIdentity(user) {
   const fullName = String(user?.full_name || user?.first_name || '').trim();
@@ -183,8 +184,17 @@ export default function OfflineUnlockScreen({
     pinInputRef.current.clear();
     setPinLength(0);
     onUnlockTransition(true);
+    let unlockTimeout;
     try {
-      await unlockOfflineAccess(credential);
+      await Promise.race([
+        unlockOfflineAccess(credential),
+        new Promise((_, reject) => {
+          unlockTimeout = window.setTimeout(
+            () => reject(new Error('The PIN unlock timed out. The local data check is still available; try again.')),
+            UNLOCK_TIMEOUT_MS
+          );
+        }),
+      ]);
       await refreshAttemptStatus();
       setSuccess(true);
       setBusy(false);
@@ -203,6 +213,11 @@ export default function OfflineUnlockScreen({
       const message = unlockError.message || '';
       if (/too many incorrect PIN attempts/i.test(message)) {
         setError({ kind: 'lockout', message: 'Too many incorrect PIN attempts. Please wait for the lockout to end.' });
+      } else if (/timed out|timeout/i.test(message)) {
+        setError({
+          kind: 'pin',
+          message: 'The PIN unlock timed out. The local data check is still available; try again.',
+        });
       } else if (/PIN is incorrect|PIN.*incorrect|vault is damaged/i.test(message)) {
         setError({
           kind: 'pin',
@@ -217,6 +232,7 @@ export default function OfflineUnlockScreen({
       pinInputRef.current.clear(true);
       setPinLength(0);
     } finally {
+      window.clearTimeout(unlockTimeout);
       busyRef.current = false;
       setBusy(false);
     }

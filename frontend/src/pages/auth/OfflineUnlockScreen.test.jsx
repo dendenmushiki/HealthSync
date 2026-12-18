@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import OfflineUnlockScreen from './OfflineUnlockScreen';
 import { getPinAttemptStatus } from '../../services/offline/offlineVaultService';
@@ -113,6 +113,32 @@ test('clears a rejected PIN, shows the remaining attempts, and offers a retry', 
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   expect(Array.from({ length: 6 }, (_, index) => screen.getByLabelText(`PIN digit ${index + 1} of 6`))
     .map((input) => input.value).join('')).toBe('');
+});
+
+test('releases a stuck unlock after a timeout instead of staying busy forever', async () => {
+  jest.useFakeTimers();
+  try {
+    renderScreen({
+      unlockOfflineAccess: jest.fn(() => new Promise(() => {})),
+    });
+    fireEvent.paste(screen.getByLabelText('PIN digit 1 of 6'), {
+      clipboardData: { getData: () => '004321' },
+    });
+
+    await act(async () => {
+      jest.advanceTimersByTime(120);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(15000);
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText(/PIN unlock timed out/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('explains that online password sign-in preserves queued changes after a password-vault mismatch', async () => {

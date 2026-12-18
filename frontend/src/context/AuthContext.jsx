@@ -412,7 +412,7 @@ export const AuthProvider = ({ children }) => {
           .includes(error.code);
         const transientServerFailure = !error.response ||
           Number(error.response.status) >= 500 ||
-          [408, 429].includes(Number(error.response.status));
+          [401, 403, 408, 429].includes(Number(error.response.status));
         if (confirmedRevocation || localIdentityFailure || !transientServerFailure) {
           lockOfflineVault(user.user_id);
           setOfflineVaultReady(false);

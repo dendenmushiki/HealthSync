@@ -547,7 +547,7 @@ test('keeps restored offline access when the online session check loses connecti
     .resolves.toEqual(expect.objectContaining({ status: 'PENDING' }));
 });
 
-test('allows local PIN unlock when the backend cannot confirm device status', async () => {
+test('allows local PIN unlock when the backend token has expired', async () => {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   localStorage.setItem('hs_offline_device_id', 'device-local');
   createOfflineSession({ userId: 7, role: 'bhw', deviceId: 'device-local' });
@@ -569,7 +569,9 @@ test('allows local PIN unlock when the backend cannot confirm device status', as
     device_id: 'device-local',
     offline_pin_enrolled: true,
   }));
-  checkDeviceAuthorization.mockRejectedValue(new Error('Network Error'));
+  checkDeviceAuthorization.mockRejectedValue({
+    response: { status: 401, data: { errorCode: 'AUTH_REQUIRED' } },
+  });
 
   render(<AuthProvider><AuthControls /></AuthProvider>);
   await waitFor(() => expect(checkDeviceAuthorization).toHaveBeenCalled());
@@ -684,7 +686,12 @@ test('does not validate a displayed PIN as an account password for a password-wr
 
   await waitFor(() => expect(screen.getByTestId('offline-unlock-error'))
     .toHaveTextContent('password-protected, not PIN-protected'));
-  await expect(getPinAttemptStatus(7)).resolves.toEqual({ attemptsRemaining: 5, lockedUntil: 0 });
+  await expect(getPinAttemptStatus(7)).resolves.toEqual({
+    maxAttempts: 5,
+    lockoutDurationMinutes: 15,
+    attemptsRemaining: 5,
+    lockedUntil: 0,
+  });
   expect(screen.getByTestId('vault-ready')).toHaveTextContent('false');
   expect(getStore('offlineData').size).toBe(1);
 });
