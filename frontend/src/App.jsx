@@ -235,6 +235,12 @@ function AppContentBody() {
     );
   }
 
+  if (isLoginRoute && user && offlineVaultReady) {
+    const destination = getLastVisitedRoute(user.user_id) ||
+      (user.role === 'admin' ? '/admin-dashboard' : '/dashboard');
+    return <Navigate to={destination} replace />;
+  }
+
   if (isLoginRoute) {
     return (
       <Routes>

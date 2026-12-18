@@ -275,6 +275,35 @@ test('restores the saved route after PIN unlock', async () => {
   ));
 });
 
+test('redirects an unlocked user away from the login route without rendering login', async () => {
+  localStorage.clear();
+  localStorage.setItem('hs_last_visited_route:7', '/dashboard');
+  render(
+    <AuthContext.Provider value={{
+      user: { ...bhwUser, device_id: 'device-local' },
+      loading: false,
+      offlineVaultReady: true,
+      offlineVaultNeedsUnlock: false,
+      offlineVaultMigrationRequired: false,
+      offlineVaultError: null,
+      sessionCleanupError: null,
+      updateUser: jest.fn(),
+      unlockOfflineAccess: jest.fn(),
+      logout: jest.fn(),
+      lockOfflineAccess: jest.fn(),
+      lockForAccountSwitch: jest.fn(),
+    }}>
+      <MemoryRouter initialEntries={['/login']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <AppContent />
+        <CurrentRoute />
+      </MemoryRouter>
+    </AuthContext.Provider>
+  );
+
+  await waitFor(() => expect(screen.getByTestId('current-route')).toHaveTextContent('/dashboard'));
+  expect(screen.queryByLabelText('Username or email address')).not.toBeInTheDocument();
+});
+
 test('uses the existing unlock screen for a legacy PIN-only vault without a prepare workflow', async () => {
   localStorage.clear();
   localStorage.setItem('hs_offline_device_id', 'device-local');

@@ -70,7 +70,6 @@ export default function OfflineUnlockScreen({
   const cardRef = useRef(null);
   const dialogRef = useRef(null);
   const modalTriggerRef = useRef(null);
-  const successTimerRef = useRef(null);
   const identity = useMemo(() => getIdentity(user), [user]);
   const lockoutRemaining = Math.max(0, (attemptStatus?.lockedUntil || 0) - clock);
   const isLockedOut = lockoutRemaining > 0;
@@ -111,8 +110,6 @@ export default function OfflineUnlockScreen({
   useEffect(() => {
     if (attemptStatus?.lockedUntil && !isLockedOut) refreshAttemptStatus();
   }, [attemptStatus?.lockedUntil, isLockedOut, refreshAttemptStatus]);
-
-  useEffect(() => () => window.clearTimeout(successTimerRef.current), []);
 
   useEffect(() => {
     if (modal) return undefined;
@@ -203,10 +200,8 @@ export default function OfflineUnlockScreen({
       const destination = requestedPath && requestedPath !== '/login'
         ? requestedPath
         : location.pathname === '/login' ? fallbackPath : location.pathname;
-      successTimerRef.current = window.setTimeout(() => {
-        navigate(destination, { replace: true });
-        onUnlockTransition(false);
-      }, 400);
+      navigate(destination, { replace: true });
+      onUnlockTransition(false);
     } catch (unlockError) {
       onUnlockTransition(false);
       refreshAttemptStatus();
