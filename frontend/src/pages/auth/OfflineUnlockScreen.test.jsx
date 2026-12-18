@@ -95,6 +95,19 @@ test('unlocks with the entered PIN and returns from the login route to the dashb
   expect(onUnlockTransition).toHaveBeenLastCalledWith(false);
 });
 
+test('finishes unlocking even if refreshing PIN attempt status hangs', async () => {
+  const { unlockOfflineAccess } = renderScreen();
+  await waitFor(() => expect(getPinAttemptStatus).toHaveBeenCalledTimes(1));
+  getPinAttemptStatus.mockImplementation(() => new Promise(() => {}));
+
+  fireEvent.paste(screen.getByLabelText('PIN digit 1 of 6'), {
+    clipboardData: { getData: () => '004321' },
+  });
+
+  await waitFor(() => expect(unlockOfflineAccess).toHaveBeenCalledWith('004321'));
+  await waitFor(() => expect(screen.getByTestId('current-path')).toHaveTextContent('/dashboard'));
+});
+
 test('clears a rejected PIN, shows the remaining attempts, and offers a retry', async () => {
   getPinAttemptStatus
     .mockResolvedValueOnce({ maxAttempts: 5, lockoutDurationMinutes: 15, attemptsRemaining: 5, lockedUntil: 0 })

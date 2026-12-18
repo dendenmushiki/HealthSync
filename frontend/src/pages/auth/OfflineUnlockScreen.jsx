@@ -195,7 +195,7 @@ export default function OfflineUnlockScreen({
           );
         }),
       ]);
-      await refreshAttemptStatus();
+      refreshAttemptStatus();
       setSuccess(true);
       setBusy(false);
       const fallbackPath = user.role === 'admin' ? '/admin-dashboard' : '/dashboard';
@@ -209,7 +209,7 @@ export default function OfflineUnlockScreen({
       }, 400);
     } catch (unlockError) {
       onUnlockTransition(false);
-      await refreshAttemptStatus();
+      refreshAttemptStatus();
       const message = unlockError.message || '';
       if (/too many incorrect PIN attempts/i.test(message)) {
         setError({ kind: 'lockout', message: 'Too many incorrect PIN attempts. Please wait for the lockout to end.' });
