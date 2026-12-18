@@ -107,13 +107,13 @@ function operationTimbangStatusSql(alias = 'ota') {
 }
 
 function latestNutritionStatusSql(residentAlias = 'r') {
-  const rankedStatus = (date, createdAt, recordId, sourceRank, status) => `CONCAT(
+  const rankedStatus = (date, createdAt, recordId, sourceRank, status) => `CONVERT(CONCAT(
       DATE_FORMAT(${date}, '%Y%m%d'),
       COALESCE(DATE_FORMAT(${createdAt}, '%Y%m%d%H%i%s%f'), '00000000000000000000'),
       LPAD(CAST(${recordId} AS CHAR), 20, '0'),
       '${sourceRank}|',
       COALESCE(${status}, '')
-    )`;
+    ) USING utf8mb4) COLLATE utf8mb4_bin`;
   return `NULLIF(SUBSTRING_INDEX((
     (SELECT ${rankedStatus('ot.date_recorded', 'ot.created_at', 'ot.timbang_id', 1, operationTimbangStatusSql('ota'))} AS ranked_status
       FROM operation_timbang ot

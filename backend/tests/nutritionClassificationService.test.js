@@ -41,6 +41,7 @@ test('resident latest-status SQL uses the same worst-indicator selection', () =>
   assert.match(sql, /abr\.created_at DESC, abr\.record_id DESC/);
   assert.match(sql, /adult\.created_at DESC, adult\.bmi_id DESC/);
   assert.match(sql, /ot\.created_at DESC, ot\.timbang_id DESC/);
+  assert.equal((sql.match(/COLLATE utf8mb4_bin/g) || []).length, 3);
   assert.doesNotMatch(sql, /TIMESTAMPDIFF\(YEAR/);
 });
 
