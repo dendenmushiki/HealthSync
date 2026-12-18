@@ -130,7 +130,7 @@ test('releases a stuck unlock after a timeout instead of staying busy forever', 
       await Promise.resolve();
     });
     await act(async () => {
-      jest.advanceTimersByTime(15000);
+      jest.advanceTimersByTime(60000);
       await Promise.resolve();
     });
 

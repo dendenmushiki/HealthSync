@@ -17,8 +17,10 @@ import {
   clearOfflineSession,
   createOfflineSession,
   getOfflineSession,
+  getLastOfflineActivity,
   isOfflinePinRequired,
   markOfflineSessionActive,
+  recordOfflineSessionActivity,
   setOfflinePinRequired,
 } from '../services/offline/offlineSessionService';
 
@@ -640,6 +642,8 @@ test('preserves the PIN inactivity lock across refresh without deleting queue da
   }));
   setOfflinePinRequired(7, true);
   lockOfflineVault(7);
+  recordOfflineSessionActivity(7, Date.now() - 10 * 60 * 1000);
+  const expiredActivity = getLastOfflineActivity(7);
 
   expect(getOfflineSession()).toEqual(expect.objectContaining({ userId: '7', role: 'bhw' }));
   expect(isOfflinePinRequired(7)).toBe(true);
@@ -659,6 +663,7 @@ test('preserves the PIN inactivity lock across refresh without deleting queue da
   fireEvent.click(screen.getByRole('button', { name: 'Migrate legacy vault' }));
   await waitFor(() => expect(screen.getByTestId('vault-ready')).toHaveTextContent('true'));
   expect(localStorage.getItem('hs_offline_pin_required:7')).toBeNull();
+  expect(getLastOfflineActivity(7)).toBeGreaterThan(expiredActivity);
 });
 
 test('does not validate a displayed PIN as an account password for a password-wrapped vault', async () => {

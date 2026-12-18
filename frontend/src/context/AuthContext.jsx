@@ -457,6 +457,7 @@ export const AuthProvider = ({ children }) => {
         pendingOnlinePassword.current = null;
         setOfflineVaultMigrationRequired(false);
       }
+      markOfflineSessionActive(ownerId);
       setOfflineVaultReady(true);
       setOfflineVaultNeedsUnlock(false);
       setOfflineVaultError(null);

@@ -14,7 +14,7 @@ import './OfflineUnlockScreen.css';
 const appVersion = appPackage.version;
 const EMPTY_PIN = { clear: () => {}, focusFirst: () => {}, getValue: () => '' };
 const NOOP = () => {};
-const UNLOCK_TIMEOUT_MS = 15000;
+const UNLOCK_TIMEOUT_MS = 60000;
 
 function getIdentity(user) {
   const fullName = String(user?.full_name || user?.first_name || '').trim();
