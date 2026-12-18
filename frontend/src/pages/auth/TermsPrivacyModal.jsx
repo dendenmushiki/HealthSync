@@ -156,7 +156,7 @@ export default function TermsPrivacyModal({ initialSection, returnFocusRef, onCl
               <ul>
                 <li>Maintain accurate digital community health and nutrition records for Barangay Estancia.</li>
                 <li>Monitor child growth, malnutrition trends, and maternal health programs.</li>
-                <li>Generate official health summaries and reports for the Barangay Health Center and the Municipal Health Office of Kalibo.</li>
+                <li>Generate official health summaries and reports for the Barangay Health Center.</li>
               </ul>
             </section>
 
@@ -185,7 +185,7 @@ export default function TermsPrivacyModal({ initialSection, returnFocusRef, onCl
               <h4>12. Contact Information</h4>
               <p>For technical support, privacy inquiries, or data correction requests, please contact:</p>
               <ul>
-                <li><strong>System Administrator / Capstone Team:</strong> Denmark Jay O. Espino – <a href="mailto:densane07@gmail.com">densane07@gmail.com</a></li>
+                <li><strong>System Administrator / Capstone Team:</strong> Denmark Jay O. Espino – <a href="mailto:hsyncestancia@gmail.com">hsyncestancia@gmail.com</a></li>
                 <li><strong>Barangay Health Office:</strong> Barangay Estancia Health Center, Estancia, Kalibo, Aklan</li>
               </ul>
             </section>
