@@ -87,6 +87,10 @@ test('shows resident profile and health snapshot from the summary response', asy
   expect(screen.getByText('Reyes, Marco L.')).toBeInTheDocument();
   expect(screen.getByText('73 kg')).toBeInTheDocument();
   expect(screen.getByText('Normal')).toBeInTheDocument();
+  expect(screen.getByText('Last visit')).toBeInTheDocument();
+  expect(screen.queryByText('Next checkup')).not.toBeInTheDocument();
+  expect(screen.queryByText('Next immunization')).not.toBeInTheDocument();
+  expect(screen.queryByText('Add a clinical or nutrition record to keep this snapshot current.')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Residents' })).toHaveAttribute('href', '/residents');
 });
 

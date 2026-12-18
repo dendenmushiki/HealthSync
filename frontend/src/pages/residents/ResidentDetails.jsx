@@ -202,7 +202,6 @@ const ResidentDetails = () => {
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
-  const [offlineNotice, setOfflineNotice] = useState('');
   const [healthRecords, setHealthRecords] = useState(null);
   const [healthRecordsLoading, setHealthRecordsLoading] = useState(false);
   const [healthRecordsError, setHealthRecordsError] = useState('');
@@ -254,7 +253,6 @@ const ResidentDetails = () => {
   const loadSummary = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
-    setOfflineNotice('');
     try {
       const response = await getResidentSummary(id);
       if (!response?.success || !response.data?.resident) throw new Error(response?.message || 'Unable to load resident details.');
@@ -265,7 +263,6 @@ const ResidentDetails = () => {
           const cached = await getResident(id);
           if (cached?.success && cached.data) {
             setSummary(createEmptySummary(cached.data));
-            setOfflineNotice('Offline view: only classifications previously loaded on this device are available.');
             return;
           }
         } catch (offlineError) {
@@ -416,7 +413,6 @@ const ResidentDetails = () => {
         <span className="resident-breadcrumb-divider" aria-hidden="true">/</span>
         <span aria-current="page">{formatBreadcrumbName(resident)}</span>
       </nav>
-      {offlineNotice && <div className="resident-offline-notice" role="status">{offlineNotice}</div>}
 
       <section className="resident-profile-card resident-detail-print" aria-label="Resident profile summary">
         <div className="resident-profile-main">
@@ -489,9 +485,6 @@ const ResidentDetails = () => {
             </div>
             <div className="resident-snapshot-status"><span>Nutritional status</span>{snapshot.nutritionStatus ? <span className={`resident-nutrition-badge ${/underweight|wast(ed|ing)|stunt(ed|ing)|severe|malnutrition/i.test(snapshot.nutritionStatus) ? 'warning' : 'neutral'}`}>{snapshot.nutritionStatus}</span> : <em>No data yet</em>}</div>
             <div className="resident-snapshot-date"><span>Last visit</span><strong>{formatDate(snapshot.lastVisitDate) || <em>No visit recorded</em>}</strong></div>
-            <div className="resident-snapshot-date"><span>Next checkup</span><strong>{isMissingDate(snapshot.nextCheckupDue) ? <em>No due date recorded</em> : formatDate(snapshot.nextCheckupDue)}</strong></div>
-            <div className="resident-snapshot-date"><span>Next immunization</span><strong>{isMissingDate(snapshot.nextImmunizationDue) ? <em>No due date recorded</em> : formatDate(snapshot.nextImmunizationDue)}</strong></div>
-            <p className="resident-snapshot-hint">Add a clinical or nutrition record to keep this snapshot current.</p>
           </section>
 
           <section className="resident-detail-info-card resident-alerts-card">

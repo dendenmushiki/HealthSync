@@ -701,7 +701,7 @@ const MaternalRecordForm = ({ resident }) => {
             <div className="maternal-skeleton-card" /><div className="maternal-skeleton-card" /><div className="maternal-skeleton-card" />
           </div>
           : <>
-            <SectionCard title="Patient demographics" description="Profile details are read-only; record-specific information can be completed below." icon={UserRound}
+            <SectionCard title="Resident demographics" description="Profile details are read-only; record-specific information can be completed below." icon={UserRound}
               action={<Link className="maternal-edit-profile-link" to={`/residents/${residentId}/edit`}>Edit in resident profile <ExternalLink size={15} strokeWidth={1.8} aria-hidden="true" /></Link>}>
               <div className="maternal-readonly-grid">
                 {profileLabels.map(([name, label]) => {

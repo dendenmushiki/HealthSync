@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const pool = require('../src/config/database');
 const { sanitizeAuditData } = require('../src/services/auditService');
 const {
   buildFilters,
@@ -8,6 +9,7 @@ const {
   dateToManilaSql,
   activityPreviewSelect,
   formatManilaTimestamp,
+  listAuditLogs,
   validateDateRange,
 } = require('../src/controllers/auditController');
 
@@ -36,11 +38,52 @@ test('audit search and filters bind values and retain actor/target distinction',
     result: 'failure',
   });
   assert.match(query.where, /actor_id/);
-  assert.match(query.where, /target_id/);
+  assert.match(query.where, /target\.user_id = \?/);
   assert.match(query.where, /ip_address LIKE \?/);
   assert.equal(query.params.includes("'; DROP TABLE audit_logs; --"), false);
   assert.ok(query.params.some((value) => String(value).includes("'; DROP TABLE audit_logs; --")));
   assert.deepEqual(query.params.slice(0, 9), Array(9).fill("%'; DROP TABLE audit_logs; --%"));
+});
+
+test('user activity filters match resolved target accounts and actor accounts', () => {
+  const query = buildFilters({ target_user_id: '7' });
+
+  assert.match(query.where, /target\.user_id = \?/);
+  assert.match(query.where, /COALESCE\(al\.actor_id/);
+  assert.doesNotMatch(query.where, /COALESCE\(al\.target_id/);
+  assert.deepEqual(query.params, [7, 7]);
+});
+
+test('user activity count query includes the joins required by target-user filters', async (t) => {
+  const originalQuery = pool.query;
+  const calls = [];
+  pool.query = async (sql, params) => {
+    calls.push({ sql, params });
+    if (sql.includes('COUNT(*) AS total')) return [[{ total: 1 }], []];
+    if (sql.includes('SUM(CASE WHEN COALESCE(al.result')) return [[{ success: 1, failure: 0 }], []];
+    return [[{ audit_id: 7, action: 'USER_UPDATED', result: 'success' }], []];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = {
+    statusCode: 200,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
+  };
+
+  await listAuditLogs({ query: { target_user_id: '7', page: '1', pageSize: '10' } }, response);
+
+  const countQuery = calls.find(({ sql }) => sql.includes('SUM(CASE WHEN COALESCE(al.result'));
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.total, 1);
+  assert.match(countQuery.sql, /LEFT JOIN users target/);
+  assert.match(countQuery.sql, /target\.user_id = \?/);
 });
 
 test('legacy failed sign-ins render the attempted username as target, never as actor', () => {

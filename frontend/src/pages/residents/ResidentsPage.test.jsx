@@ -180,6 +180,18 @@ test('closes the profile modal on Escape and restores focus to the selected resi
   expect(residentRow).toHaveFocus();
 });
 
+test('does not show an offline notice when displaying cached residents', async () => {
+  getResidents.mockResolvedValue({
+    ...response,
+    data: { ...response.data, offline: true },
+  });
+
+  render(<BrowserRouter><ResidentsPage /></BrowserRouter>);
+
+  expect(await screen.findByText('Showing 1-10 of 26 residents')).toBeInTheDocument();
+  expect(screen.queryByText(/Offline view: showing residents previously loaded/i)).not.toBeInTheDocument();
+});
+
 test('refreshes the resident list when offline changes finish synchronizing', async () => {
   render(<BrowserRouter><ResidentsPage /></BrowserRouter>);
   await waitFor(() => expect(getResidents).toHaveBeenCalledTimes(1));

@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { IndicatorTable, NutritionPiePanel, ReportScopeSummary, ReportSection } from './ReportComponents';
+import { IndicatorTable, NutritionPiePanel, ReportSection } from './ReportComponents';
 
 const makeNutritionTable = (normalTotal = 3, underweightTotal = 2) => ({
   key: 'operation-timbang',
@@ -19,8 +19,6 @@ const nutritionProps = {
   onRemarkSave: jest.fn(),
   canEdit: false,
   onDrilldown: () => () => {},
-  filtersActive: false,
-  onClearFilters: jest.fn(),
 };
 
 describe('HealthSync report components', () => {
@@ -86,21 +84,15 @@ describe('HealthSync report components', () => {
     expect(mergedCell).toHaveAttribute('colspan', '3');
   });
 
-  test('keeps section toggles accessible and provides the report scope and remarks filter', () => {
+  test('keeps report sections accessible and expanded by default', () => {
     const section = { id: 'overview', title: 'Overview', description: 'Report overview' };
     render(
-      <>
-        <ReportSection section={section} Icon={() => <span />} itemCount={1} expanded onToggle={jest.fn()}>
-          <p>Section content</p>
-        </ReportSection>
-        <ReportScopeSummary remarksOnly={false} onRemarksOnly={jest.fn()} />
-      </>,
+      <ReportSection section={section} Icon={() => <span />} itemCount={1} expanded onToggle={jest.fn()}>
+        <p>Section content</p>
+      </ReportSection>,
     );
 
     expect(screen.getByRole('button', { name: 'Collapse Overview' })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('HealthSync-recorded indicators only')).toBeInTheDocument();
-    expect(screen.getByText(/not a complete FHSIS submission/i)).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: /remarks only/i })).toBeInTheDocument();
-    expect(screen.getAllByRole('switch')).toHaveLength(1);
+    expect(screen.getByText('Section content')).toBeVisible();
   });
 });

@@ -206,6 +206,7 @@ export default function SyncStatus() {
     critical: false,
   });
   const [sharedSyncedHistory, setSharedSyncedHistory] = useState([]);
+  const [sharedHistoryLoaded, setSharedHistoryLoaded] = useState(false);
   const [sharedHistoryLoading, setSharedHistoryLoading] = useState(false);
   const [sharedHistoryError, setSharedHistoryError] = useState('');
   const [syncedRecordDetails, setSyncedRecordDetails] = useState(null);
@@ -251,11 +252,11 @@ export default function SyncStatus() {
   useEffect(() => {
     if (user?.role !== 'bhw') {
       setSharedSyncedHistory([]);
+      setSharedHistoryLoaded(true);
       setSharedHistoryError('');
       setSharedHistoryLoading(false);
       return undefined;
     }
-    if (statusFilter !== 'Synced') return undefined;
 
     let active = true;
     const loadSharedHistory = async () => {
@@ -273,7 +274,10 @@ export default function SyncStatus() {
         if (!response.data?.success || !Array.isArray(items)) {
           throw new Error('The server returned an invalid synced history response.');
         }
-        if (active) setSharedSyncedHistory(items);
+        if (active) {
+          setSharedSyncedHistory(items);
+          setSharedHistoryLoaded(true);
+        }
       } catch (error) {
         console.error('Unable to load shared synced history.', error);
         if (active) setSharedHistoryError(
@@ -290,7 +294,7 @@ export default function SyncStatus() {
       active = false;
       window.removeEventListener('healthsync:sync-complete', loadSharedHistory);
     };
-  }, [historyScope, statusFilter, syncState.online, user?.role]);
+  }, [historyScope, syncState.online, user?.role]);
   const syncedActivityId = drawerId?.startsWith('sync:') ? drawerId.slice(5) : null;
   useEffect(() => {
     if (!syncedActivityId) {
@@ -463,7 +467,7 @@ export default function SyncStatus() {
     try {
       await navigator.clipboard.writeText(JSON.stringify(diagnostics, null, 2));
       setDiagnosticsCopied(true);
-      setToast('Diagnostics copied. No patient records or tokens are included.');
+      setToast('Diagnostics copied. No resident records or tokens are included.');
     } catch {
       setDiagnosticsCopied(false);
       setToast('Diagnostics could not be copied. Clipboard access is unavailable.');
@@ -642,7 +646,7 @@ export default function SyncStatus() {
     { label: 'Syncing', value: 'Syncing', count: syncState.syncingCount },
     { label: 'Needs attention', value: 'Failed', count: syncState.failed },
     { label: 'Needs checking', value: 'Outcome Unknown', count: syncState.conflicts },
-    { label: 'Synced', value: 'Synced', count: scopedSyncedItems.length },
+    { label: 'Synced', value: 'Synced', count: sharedHistoryLoaded ? scopedSyncedItems.length : null },
   ];
   const snapshotCounts = [
     { label: 'Residents', value: snapshot?.recordCount, icon: Users },
@@ -1015,7 +1019,7 @@ export default function SyncStatus() {
               className={statusFilter === value ? 'active' : ''}
               onClick={() => selectStatusFilter(value)}
             >
-              <span>{label}</span><span className="sync-tab-count">{Number(count || 0).toLocaleString()}</span>
+              <span>{label}</span><span className="sync-tab-count">{count === null ? '—' : Number(count || 0).toLocaleString()}</span>
             </button>
           ))}
         </div>

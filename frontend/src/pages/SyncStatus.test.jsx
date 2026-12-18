@@ -100,7 +100,11 @@ async function renderSyncStatus(item, { online = true, checkNow = jest.fn().mock
   if (item.status !== 'SYNCED') {
     fireEvent.click(screen.getAllByRole('button', { name: /Details for/ })[0]);
   }
+  const requests = api.get.mock.results
+    .filter((result) => result.type === 'return' && typeof result.value?.then === 'function')
+    .map((result) => result.value);
   await act(async () => {
+    await Promise.all(requests.map((request) => Promise.resolve(request).catch(() => undefined)));
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
@@ -152,7 +156,9 @@ test('Synced status shows other BHWs server records and opens full saved details
     throw new Error(`Unexpected API request: ${path}`);
   });
   await renderSyncStatus(makeItem('SYNCED'));
-  expect(api.get).not.toHaveBeenCalled();
+  const syncedTab = screen.getByRole('tab', { name: 'Synced' });
+  await waitFor(() => expect(within(syncedTab).getByText('1')).toBeInTheDocument());
+  expect(api.get).toHaveBeenCalledWith('/sync/activity', { params: { scope: 'all' } });
   fireEvent.click(screen.getByRole('tab', { name: 'Synced' }));
 
   const historySummary = /Added Adult BMI · Record #91 · Synced by BHW Account A/;
@@ -165,6 +171,31 @@ test('Synced status shows other BHWs server records and opens full saved details
   expect(api.get).toHaveBeenCalledWith('/sync/activity/42');
   expect(screen.queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument();
   expect(screen.queryByRole('dialog', { name: 'Discard this queued change?' })).not.toBeInTheDocument();
+});
+
+test('loads the synced tab count before the tab is selected', async () => {
+  api.get.mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        items: Array.from({ length: 7 }, (_, index) => ({
+          sync_activity_id: index + 1,
+          table_name: 'health_records',
+          operation: 'POST',
+          server_record_id: index + 101,
+          created_at: '2026-11-16T00:01:00.000Z',
+          actor_id: 8,
+          actor_name: 'BHW Account A',
+        })),
+      },
+    },
+  });
+
+  await renderSyncStatus(makeItem('SYNCED'));
+
+  const syncedTab = screen.getByRole('tab', { name: 'Synced' });
+  await waitFor(() => expect(within(syncedTab).getByText('7')).toBeInTheDocument());
+  expect(syncedTab).toHaveAttribute('aria-selected', 'false');
 });
 
 test('offers keep-mine and keep-server choices for real 409 conflicts', async () => {

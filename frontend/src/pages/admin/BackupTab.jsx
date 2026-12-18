@@ -261,9 +261,9 @@ const BackupTab = () => {
         </div>
       ) : (
         <>
-          <SettingCard title="Backup safety" description="Protect patient and account data before you create a backup." icon={ShieldCheck} className="hs-backup-callout-card">
+          <SettingCard title="Backup safety" description="Protect resident and account data before you create a backup." icon={ShieldCheck} className="hs-backup-callout-card">
             <div className="hs-backup-callouts">
-              <div className="hs-backup-callout hs-backup-callout--info"><ShieldCheck size={19} aria-hidden="true" /><p><strong>Backups contain patient data and are encrypted.</strong> Keep your encryption key safe. Store backups somewhere other than this server.</p></div>
+              <div className="hs-backup-callout hs-backup-callout--info"><ShieldCheck size={19} aria-hidden="true" /><p><strong>Backups contain resident data and are encrypted.</strong> Keep your encryption key safe. Store backups somewhere other than this server.</p></div>
               <div className="hs-backup-callout hs-backup-callout--warning"><AlertTriangle size={19} aria-hidden="true" /><p><strong>Your database host keeps automatic backups for only a short time.</strong> Download backups regularly.</p></div>
             </div>
             {statusError && <div className="hs-backup-inline-error" role="alert"><AlertTriangle size={17} aria-hidden="true" /><span>{statusError}</span><button type="button" onClick={loadStatus}>Retry</button></div>}

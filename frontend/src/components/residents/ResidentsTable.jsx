@@ -33,18 +33,18 @@ const NotSyncedBadge = ({ resident }) => (
     : null
 );
 
-const ResidentActions = ({ resident, name, onSelect }) => (
+const ResidentActions = ({ resident, name, onSelect, editState }) => (
   <div className="residents-row-actions" onClick={(event) => event.stopPropagation()}>
     <button type="button" className="residents-icon-button" aria-label={`View ${name}`} title="View resident" onClick={() => onSelect(resident)}>
       <Eye size={16} strokeWidth={1.8} aria-hidden="true" />
     </button>
-    <Link to={`/residents/${resident.resident_id}/edit`} className="residents-icon-button" aria-label={`Edit ${name}`} title="Edit resident">
+    <Link to={`/residents/${resident.resident_id}/edit`} state={editState} className="residents-icon-button" aria-label={`Edit ${name}`} title="Edit resident">
       <SquarePen size={16} strokeWidth={1.8} aria-hidden="true" />
     </Link>
   </div>
 );
 
-const ResidentsTable = ({ items, sort = 'id-asc', onSort = () => {}, onSelect = () => {}, selectedId = null }) => {
+const ResidentsTable = ({ items, sort = 'id-asc', onSort = () => {}, onSelect = () => {}, selectedId = null, editState }) => {
   const sortHeader = (key, label) => {
     const selected = sort.startsWith(`${key}-`);
     const direction = selected ? sort.slice(key.length + 1) : '';
@@ -105,7 +105,7 @@ const ResidentsTable = ({ items, sort = 'id-asc', onSort = () => {}, onSelect = 
                 <td data-label="Sitio" role="cell"><span className="residents-mobile-label">Sitio</span>{resident.sitio || '—'}</td>
                 <td data-label="Nutritional status" role="cell"><span className="residents-mobile-label">Nutritional status</span><StatusBadge status={resident.nutrition_status} /></td>
                 <td data-label="Last updated" role="cell"><span className="residents-mobile-label">Last updated</span>{formatDate(updated)}</td>
-                <td data-label="Actions" role="cell"><span className="residents-mobile-label">Actions</span><ResidentActions resident={resident} name={name} onSelect={onSelect} /></td>
+                <td data-label="Actions" role="cell"><span className="residents-mobile-label">Actions</span><ResidentActions resident={resident} name={name} onSelect={onSelect} editState={editState} /></td>
               </tr>
             );
           })}</tbody>

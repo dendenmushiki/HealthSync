@@ -73,6 +73,43 @@ test('resident form has an improved header, section navigation, and no classific
   expect(document.querySelector('#resident-form').lastElementChild).toHaveClass('resident-form-actions');
 });
 
+test('resident form back link returns to its host directory view', async () => {
+  const onBack = jest.fn();
+  render(
+    <AuthContext.Provider value={{ user: null }}>
+      <MemoryRouter initialEntries={['/residents']}>
+        <Routes>
+          <Route path="/residents" element={<ResidentForm onBack={onBack} />} />
+        </Routes>
+      </MemoryRouter>
+    </AuthContext.Provider>
+  );
+
+  fireEvent.click(await screen.findByRole('link', { name: /back to resident list/i }));
+
+  expect(onBack).toHaveBeenCalledTimes(1);
+});
+
+test('resident form back link confirms before discarding embedded unsaved changes', async () => {
+  const onBack = jest.fn();
+  render(
+    <AuthContext.Provider value={{ user: null }}>
+      <MemoryRouter initialEntries={['/residents']}>
+        <Routes>
+          <Route path="/residents" element={<ResidentForm onBack={onBack} />} />
+        </Routes>
+      </MemoryRouter>
+    </AuthContext.Provider>
+  );
+
+  fireEvent.change(await screen.findByLabelText('First name *'), { target: { value: 'Maria' } });
+  fireEvent.click(screen.getByRole('link', { name: /back to resident list/i }));
+
+  const discardDialog = await screen.findByRole('dialog', { name: 'Discard changes?' });
+  fireEvent.click(within(discardDialog).getByRole('button', { name: 'Discard' }));
+  expect(onBack).toHaveBeenCalledTimes(1);
+});
+
 test('resident section navigation scrolls without changing the route hash', async () => {
   render(
     <AuthContext.Provider value={{ user: null }}>
@@ -138,6 +175,7 @@ test('edit form pre-fills a birthdate returned as a timestamp', async () => {
   );
 
   expect(await screen.findByLabelText('Birthdate *')).toHaveValue('2000-05-10');
+  expect(screen.getByRole('link', { name: 'Back to resident profile' })).toHaveAttribute('href', '/residents/7');
 });
 
 test('address selectors load dependent province, city, and barangay options', async () => {

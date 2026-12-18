@@ -74,6 +74,7 @@ test('rejects an EDC before LMP and sends valid EDC in the saved record payload'
 
 test('shows profile gender with a capitalized label and renders AOG as a text field', async () => {
   renderForm();
+  expect(await screen.findByRole('heading', { name: 'Resident demographics' })).toBeInTheDocument();
   expect(await screen.findByText('Gender')).toBeInTheDocument();
   expect(screen.getByText('Female')).toBeInTheDocument();
   expect(screen.getByLabelText('Age of gestation (AOG)')).toHaveAttribute('type', 'text');

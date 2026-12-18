@@ -119,7 +119,7 @@ test.each([
   expect(await screen.findByRole('link', { name: 'Edit Record' })).toHaveAttribute('href', expectedHref);
 });
 
-test('renders form-specific patient information, clinical histories and visit links from saved values', async () => {
+test('renders form-specific resident information, clinical histories and visit links from saved values', async () => {
   getHealthRecordDetails.mockResolvedValue({
     success: true,
     data: {
@@ -151,6 +151,7 @@ test('renders form-specific patient information, clinical histories and visit li
 
   renderDetail('clinical', 'patient_clinical_records-21');
 
+  expect(await screen.findByRole('heading', { name: 'Resident Information' })).toBeInTheDocument();
   expect(await screen.findByText('Family Serial Number')).toBeInTheDocument();
   expect(screen.getByText('PH-991')).toBeInTheDocument();
   expect(screen.getByText('Penicillin')).toBeInTheDocument();

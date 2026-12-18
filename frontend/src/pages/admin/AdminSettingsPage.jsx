@@ -15,7 +15,7 @@ import {
 import { createOfflineSession } from '../../services/offline/offlineSessionService';
 import PinDigitInput from '../../components/common/PinDigitInput';
 import PageBanner from '../../components/common/PageBanner';
-import { getFriendlyError } from '../../utils/apiErrorMessages';
+import { getFriendlyError, isNetworkUnavailable } from '../../utils/apiErrorMessages';
 import {
   Activity,
   AlertCircle,
@@ -90,6 +90,10 @@ const isValidEmail = (value) => {
   const email = value.trim();
   return !email || (email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
 };
+const CONNECTION_REQUIRED_MESSAGE = 'No internet connection. Connect to the internet and try again.';
+const getSettingsActionErrorMessage = (error) => (
+  isNetworkUnavailable(error) ? CONNECTION_REQUIRED_MESSAGE : getFriendlyError(error)
+);
 
 const SettingCard = ({ title, description, icon: Icon = Settings, children, className = '' }) => (
   <section className={`hs-settings-card ${className}`}>
@@ -267,6 +271,7 @@ const AdminSettingsPage = () => {
   const [loading, setLoading] = useState(true);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loadError, setLoadError] = useState(null);
+  const [accountSettingsLoaded, setAccountSettingsLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [toastType, setToastType] = useState('success');
@@ -302,6 +307,7 @@ const AdminSettingsPage = () => {
   const pinInputRef = useRef(null);
   const pinConfirmInputRef = useRef(null);
   const [pinMessage, setPinMessage] = useState('');
+  const [devicesLoaded, setDevicesLoaded] = useState(false);
   const hasAccountPin = Boolean(user?.offline_account_pin_enrolled);
   const hasDevicePin = Boolean(user?.offline_pin_enrolled);
   const pinAction = !hasAccountPin
@@ -370,12 +376,20 @@ const AdminSettingsPage = () => {
     setToastType(type);
     setToast(content);
   };
+  const requireOnlineForAction = (setActionError = setError) => {
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) return true;
+    setActionError(CONNECTION_REQUIRED_MESSAGE);
+    showToast(CONNECTION_REQUIRED_MESSAGE, 'error');
+    return false;
+  };
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    setLoading(false);
     setLoadError(null);
     const loadSettings = async () => {
+      setLoading(true);
+      setLoadError(null);
       try {
         const response = await api.get('/admin-settings/account');
         if (!response.data?.success) throw new Error(response.data?.message || 'Unable to load account settings.');
@@ -398,15 +412,23 @@ const AdminSettingsPage = () => {
         setSavedProfile(nextProfile);
         persistPreferences(nextPreferences);
         setLoginHistory(response.data.data.loginHistory || []);
+        setAccountSettingsLoaded(true);
       } catch (loadError) {
         console.error('Unable to load account settings.', loadError);
-        if (active) setLoadError(loadError);
+        if (active && !isNetworkUnavailable(loadError)) setLoadError(loadError);
       } finally {
         if (active) setLoading(false);
       }
     };
-    loadSettings();
-    return () => { active = false; };
+    const retryWhenOnline = () => setLoadAttempt((attempt) => attempt + 1);
+    window.addEventListener('online', retryWhenOnline);
+    window.addEventListener('healthsync:connectivity-online', retryWhenOnline);
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) loadSettings();
+    return () => {
+      active = false;
+      window.removeEventListener('online', retryWhenOnline);
+      window.removeEventListener('healthsync:connectivity-online', retryWhenOnline);
+    };
   }, [loadAttempt]);
 
   useEffect(() => {
@@ -435,16 +457,34 @@ const AdminSettingsPage = () => {
   useEffect(() => {
     if (selectedSection !== 'security') return undefined;
     let active = true;
-    api.get('/auth/devices')
-      .then((response) => {
+    let requestPending = false;
+    setDevicesLoaded(false);
+    setDevicesError('');
+    const loadDevices = async () => {
+      if (requestPending || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+      requestPending = true;
+      try {
+        const response = await api.get('/auth/devices');
         if (!response.data?.success) throw new Error(response.data?.message || 'Unable to load authorized devices.');
-        if (active) setAuthorizedDevices(response.data.data || []);
-      })
-      .catch((error) => {
+        if (active) {
+          setAuthorizedDevices(Array.isArray(response.data.data) ? response.data.data : []);
+          setDevicesLoaded(true);
+        }
+      } catch (error) {
         console.error('Unable to load authorized devices.', error);
-        if (active) setDevicesError(error);
-      });
-    return () => { active = false; };
+        if (active && !isNetworkUnavailable(error)) setDevicesError(error);
+      } finally {
+        requestPending = false;
+      }
+    };
+    loadDevices();
+    window.addEventListener('online', loadDevices);
+    window.addEventListener('healthsync:connectivity-online', loadDevices);
+    return () => {
+      active = false;
+      window.removeEventListener('online', loadDevices);
+      window.removeEventListener('healthsync:connectivity-online', loadDevices);
+    };
   }, [selectedSection]);
 
   useEffect(() => {
@@ -594,6 +634,7 @@ const AdminSettingsPage = () => {
 
   const handlePhotoUpload = async ({ notify = true } = {}) => {
     if (!photoFile) return;
+    if (!requireOnlineForAction(setPhotoError)) return false;
     setPhotoBusy(true);
     setPhotoError('');
     try {
@@ -611,8 +652,9 @@ const AdminSettingsPage = () => {
       if (notify) showToast('Profile photo saved.');
       return true;
     } catch (uploadError) {
-      setPhotoError(uploadError);
-      if (notify) showToast(getFriendlyError(uploadError), 'error');
+      const message = getSettingsActionErrorMessage(uploadError);
+      setPhotoError(message);
+      if (notify) showToast(message, 'error');
       return false;
     } finally {
       setPhotoBusy(false);
@@ -620,6 +662,7 @@ const AdminSettingsPage = () => {
   };
 
   const handlePhotoRemove = async () => {
+    if (!requireOnlineForAction(setPhotoError)) return;
     setPhotoBusy(true);
     setPhotoError('');
     try {
@@ -632,8 +675,9 @@ const AdminSettingsPage = () => {
       if (fileInputRef.current) fileInputRef.current.value = '';
       showToast('Profile photo removed.');
     } catch (removeError) {
-      setPhotoError(removeError);
-      showToast(getFriendlyError(removeError), 'error');
+      const message = getSettingsActionErrorMessage(removeError);
+      setPhotoError(message);
+      showToast(message, 'error');
     } finally {
       setPhotoBusy(false);
     }
@@ -677,6 +721,9 @@ const AdminSettingsPage = () => {
         return;
       }
     }
+    const changesRequireConnection = (section === 'profile' && (profileChanged || Boolean(photoFile)))
+      || (['appearance', 'notifications'].includes(section) && preferencesChanged);
+    if (changesRequireConnection && !requireOnlineForAction()) return;
     setSaving(true);
     try {
       if (section === 'profile' && profileChanged) {
@@ -724,8 +771,8 @@ const AdminSettingsPage = () => {
         setUsernameError(serverMessage);
         focusProfileField('username');
       }
-      else setError(saveError);
-      showToast(getFriendlyError(saveError), 'error');
+      else setError(getSettingsActionErrorMessage(saveError));
+      showToast(getSettingsActionErrorMessage(saveError), 'error');
     } finally {
       setSaving(false);
     }
@@ -788,6 +835,7 @@ const AdminSettingsPage = () => {
       setError('Your new password does not meet all requirements.');
       return;
     }
+    if (!requireOnlineForAction()) return;
     setSecurityBusy(true);
     try {
       const response = await api.post('/admin-settings/password', {
@@ -823,8 +871,9 @@ const AdminSettingsPage = () => {
         },
       });
     } catch (passwordError) {
-      setError(passwordError);
-      showToast(getFriendlyError(passwordError), 'error');
+      const message = getSettingsActionErrorMessage(passwordError);
+      setError(message);
+      showToast(message, 'error');
     } finally {
       setSecurityBusy(false);
     }
@@ -834,10 +883,6 @@ const AdminSettingsPage = () => {
     event.preventDefault();
     setError('');
     setPinMessage('');
-    if (!navigator.onLine) {
-      setError('Connect to the internet to verify your account password and save a PIN.');
-      return;
-    }
     if (!/^\d{6}$/.test(pinForm.pin)) {
       setError('PIN must contain exactly six digits.');
       return;
@@ -854,6 +899,7 @@ const AdminSettingsPage = () => {
       setError('Enter your account password to save this PIN.');
       return;
     }
+    if (!requireOnlineForAction()) return;
     setSecurityBusy(true);
     try {
       const scope = pinAction === 'enroll-device' ? 'device' : 'account';
@@ -921,8 +967,9 @@ const AdminSettingsPage = () => {
       if (!hasDevicePin) {
         setPinMessage('PIN enrollment did not finish. You can retry without losing queued offline changes.');
       }
-      setError(pinError);
-      showToast(getFriendlyError(pinError), 'error');
+      const message = getSettingsActionErrorMessage(pinError);
+      setError(message);
+      showToast(message, 'error');
     } finally {
       setSecurityBusy(false);
     }
@@ -934,6 +981,7 @@ const AdminSettingsPage = () => {
       setDevicesError('Enter your current account password to revoke a device.');
       return;
     }
+    if (!requireOnlineForAction(setDevicesError)) return;
     setSecurityBusy(true);
     try {
       const response = await api.post(`/auth/devices/${encodeURIComponent(device.device_id)}/revoke`, {
@@ -951,8 +999,9 @@ const AdminSettingsPage = () => {
       setDevicePassword('');
       showToast('Device authorization revoked.');
     } catch (revokeError) {
-      setDevicesError(revokeError);
-      showToast(getFriendlyError(revokeError), 'error');
+      const message = getSettingsActionErrorMessage(revokeError);
+      setDevicesError(message);
+      showToast(message, 'error');
     } finally {
       setSecurityBusy(false);
     }
@@ -961,6 +1010,7 @@ const AdminSettingsPage = () => {
   const handleRevokeSessions = async (event) => {
     event.preventDefault();
     setError('');
+    if (!requireOnlineForAction()) return;
     setSecurityBusy(true);
     try {
       const response = await api.post('/admin-settings/sessions/revoke-all', { current_password: revokePassword });
@@ -968,8 +1018,9 @@ const AdminSettingsPage = () => {
       logout({ skipServer: true });
       navigate('/login', { replace: true, state: { message: 'All devices have been signed out. Please sign in again.' } });
     } catch (revokeError) {
-      setError(revokeError);
-      showToast(getFriendlyError(revokeError), 'error');
+      const message = getSettingsActionErrorMessage(revokeError);
+      setError(message);
+      showToast(message, 'error');
       setSecurityBusy(false);
     }
   };
@@ -998,6 +1049,7 @@ const AdminSettingsPage = () => {
 
   const handleExport = async () => {
     setError('');
+    if (!requireOnlineForAction()) return;
     try {
       const response = await api.get('/admin-settings/activity.csv', { responseType: 'blob' });
       const url = URL.createObjectURL(response.data);
@@ -1007,8 +1059,9 @@ const AdminSettingsPage = () => {
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (exportError) {
-      setError(exportError);
-      showToast(getFriendlyError(exportError), 'error');
+      const message = getSettingsActionErrorMessage(exportError);
+      setError(message);
+      showToast(message, 'error');
     }
   };
 
@@ -1107,7 +1160,6 @@ const AdminSettingsPage = () => {
                           {photoUrl && !photoLoadError
                             ? <img src={photoUrl} alt="" onError={() => {
                               setPhotoLoadError(true);
-                              setPhotoError('The saved profile photo could not be loaded. Please upload it again.');
                             }} />
                             : <span aria-hidden="true">{(user?.full_name || user?.username || 'U').charAt(0).toUpperCase()}</span>}
                           <span className="hs-settings-camera-badge" aria-hidden="true"><Camera size={15} /></span>
@@ -1361,7 +1413,7 @@ const AdminSettingsPage = () => {
                         <td>{entry.ip_address || 'Unavailable'}</td>
                         <td><span className={`hs-settings-status${entry.current ? ' is-current' : ''}`}>{entry.current ? 'Current session' : entry.status === 'ACTIVE' ? 'Active' : entry.status === 'FAILED' ? 'Failed' : entry.status === 'REVOKED' ? 'Signed out' : 'Ended'}</span></td>
                       </tr>)}</tbody>
-                    </table></div> : <div className="hs-settings-empty-state"><Activity size={21} aria-hidden="true" /><strong>No sign-in history yet</strong><span>Successful and failed sign-in activity will appear here.</span></div>}
+                    </table></div> : accountSettingsLoaded ? <div className="hs-settings-empty-state"><Activity size={21} aria-hidden="true" /><strong>No sign-in history yet</strong><span>Successful and failed sign-in activity will appear here.</span></div> : null}
                     <div className="hs-settings-action-row hs-settings-danger-row">
                       <span className="hs-settings-row-icon" aria-hidden="true"><LogOut size={18} /></span>
                       <div><strong>Log out of all devices</strong><p>This signs out every active device, including this one.</p></div>
@@ -1378,7 +1430,7 @@ const AdminSettingsPage = () => {
                         </span>
                         {device.status === 'ACTIVE' && <button type="button" className="hs-settings-outline-danger" disabled={securityBusy} onClick={() => setDeviceToRevoke(device)}>Revoke</button>}
                       </li>)}
-                    </ul> : <div className="hs-settings-empty-state"><Smartphone size={21} aria-hidden="true" /><strong>No registered devices</strong><span>Approved offline devices will appear here.</span></div>}
+                    </ul> : devicesLoaded ? <div className="hs-settings-empty-state"><Smartphone size={21} aria-hidden="true" /><strong>No registered devices</strong><span>Approved offline devices will appear here.</span></div> : null}
                     <div className="hs-settings-field hs-settings-device-password">
                       <label htmlFor="settings-device-revoke-password">Current account password to revoke a device</label>
                       <input id="settings-device-revoke-password" className="hs-settings-control" type="password" autoComplete="current-password" value={devicePassword} onChange={(event) => setDevicePassword(event.target.value)} />

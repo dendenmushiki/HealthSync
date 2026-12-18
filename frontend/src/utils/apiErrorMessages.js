@@ -2,6 +2,24 @@ const DEFAULT_MESSAGE = "We couldn't complete that request. Please try again.";
 const NETWORK_MESSAGE = "Can't reach the server right now.";
 const INVALID_CREDENTIALS = /invalid credentials|incorrect (?:username|password)/i;
 
+export function isNetworkUnavailable(error) {
+  if (!error) return false;
+  const status = Number(error?.response?.status);
+  if (Number.isFinite(status) && status > 0) return false;
+
+  const code = String(error?.code || '').toUpperCase();
+  const technicalMessage = String(typeof error === 'string' ? error : error?.message || '');
+  if (
+    ['ECONNABORTED', 'ETIMEDOUT', 'ERR_NETWORK', 'ERR_INTERNET_DISCONNECTED'].includes(code)
+    || /timeout|timed out|network error|failed to fetch/i.test(technicalMessage)
+    || (Boolean(error?.isAxiosError || error?.request) && !error?.response)
+  ) {
+    return true;
+  }
+
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 export function getFriendlyError(error) {
   const status = Number(error?.response?.status);
   const code = String(error?.code || '').toUpperCase();

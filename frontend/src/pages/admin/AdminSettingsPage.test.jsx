@@ -37,6 +37,10 @@ const user = {
   device_id: 'device-1',
   offline_pin_enrolled: false,
 };
+const originalOnLine = window.navigator.onLine;
+const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+const connectionRequiredMessage = 'No internet connection. Connect to the internet and try again.';
 
 const render = (ui, options) => testingLibraryRender(
   <ThemeProvider>{ui}</ThemeProvider>,
@@ -70,6 +74,16 @@ beforeEach(() => {
     }
     return Promise.resolve({ data: { success: true, data: {} } });
   });
+});
+
+afterEach(() => {
+  cleanup();
+  Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: originalOnLine });
+  if (originalCreateObjectURL) Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+  else delete URL.createObjectURL;
+  if (originalRevokeObjectURL) Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectURL);
+  else delete URL.revokeObjectURL;
+  jest.restoreAllMocks();
 });
 
 test('loads and saves contact number and email from Profile settings', async () => {
@@ -123,6 +137,112 @@ test('loads and saves contact number and email from Profile settings', async () 
     contact_number: '+63 917-555-0101',
     email: 'updated@example.com',
   }));
+});
+
+test('opens Settings offline using the signed-in profile without a load alert', async () => {
+  Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+  render(
+    <MemoryRouter initialEntries={['/admin-settings?tab=profile']}>
+      <AuthContext.Provider value={{ user, updateUser: jest.fn(), logout: jest.fn(), unlockOfflineAccess: jest.fn() }}>
+        <AdminSettingsPage />
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+
+  expect(await screen.findByLabelText(/Full name/)).toHaveValue(user.full_name);
+  expect(screen.queryByText('Settings couldn’t be loaded')).not.toBeInTheDocument();
+  expect(screen.queryByText(connectionRequiredMessage)).not.toBeInTheDocument();
+  expect(api.get).not.toHaveBeenCalledWith('/admin-settings/account');
+});
+
+test('keeps Settings available when the server is unreachable', async () => {
+  api.get.mockImplementation((path) => {
+    if (path === '/admin-settings/account') {
+      return Promise.reject({ code: 'ECONNABORTED', message: 'timeout of 10000ms exceeded' });
+    }
+    return Promise.resolve({ data: { success: true, data: {} } });
+  });
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+
+  render(
+    <MemoryRouter initialEntries={['/admin-settings?tab=profile']}>
+      <AuthContext.Provider value={{ user, updateUser: jest.fn(), logout: jest.fn(), unlockOfflineAccess: jest.fn() }}>
+        <AdminSettingsPage />
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+
+  expect(await screen.findByLabelText(/Full name/)).toHaveValue(user.full_name);
+  expect(screen.queryByText('Settings couldn’t be loaded')).not.toBeInTheDocument();
+});
+
+test('alerts when a user attempts to save a PIN while offline', async () => {
+  Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+  render(
+    <MemoryRouter initialEntries={['/admin-settings?tab=security']}>
+      <AuthContext.Provider value={{ user, updateUser: jest.fn(), logout: jest.fn(), unlockOfflineAccess: jest.fn() }}>
+        <AdminSettingsPage />
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+
+  const pinGroup = await screen.findByRole('group', { name: 'New account PIN' });
+  const confirmationGroup = screen.getByRole('group', { name: 'Confirm new account PIN' });
+  fireEvent.paste(within(pinGroup).getByLabelText('PIN digit 1 of 6'), {
+    clipboardData: { getData: () => '012345' },
+  });
+  fireEvent.paste(within(confirmationGroup).getByLabelText('PIN digit 1 of 6'), {
+    clipboardData: { getData: () => '012345' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Set up account PIN' }));
+  fireEvent.change(await screen.findByLabelText('Current account password'), {
+    target: { value: 'healthsync-password' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save PIN' }));
+
+  expect(await screen.findAllByText(connectionRequiredMessage)).toHaveLength(2);
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+test('alerts when a user attempts to upload a profile photo while offline', async () => {
+  Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+  Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: jest.fn(() => 'blob:settings-photo') });
+  Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: jest.fn() });
+  render(
+    <MemoryRouter initialEntries={['/admin-settings?tab=profile']}>
+      <AuthContext.Provider value={{ user, updateUser: jest.fn(), logout: jest.fn(), unlockOfflineAccess: jest.fn() }}>
+        <AdminSettingsPage />
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+
+  fireEvent.change(document.querySelector('input[type="file"]'), {
+    target: { files: [new File(['image-data'], 'profile.png', { type: 'image/png' })] },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Save photo' }));
+
+  expect(await screen.findAllByText(connectionRequiredMessage)).toHaveLength(2);
+  expect(api.post).not.toHaveBeenCalledWith('/admin-settings/profile-photo', expect.anything());
+});
+
+test('alerts when a user attempts to change their password while offline', async () => {
+  Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+  render(
+    <MemoryRouter initialEntries={['/admin-settings?tab=security']}>
+      <AuthContext.Provider value={{ user, updateUser: jest.fn(), logout: jest.fn(), unlockOfflineAccess: jest.fn() }}>
+        <AdminSettingsPage />
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+
+  const passwordForm = (await screen.findByLabelText('Current password')).closest('form');
+  fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'healthsync-password' } });
+  fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'BarangayHealthSync123!' } });
+  fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'BarangayHealthSync123!' } });
+  fireEvent.submit(passwordForm);
+
+  expect(await screen.findAllByText(connectionRequiredMessage)).toHaveLength(2);
+  expect(api.post).not.toHaveBeenCalledWith('/admin-settings/password', expect.anything());
 });
 
 test('shows Backup only to Administrator accounts', async () => {

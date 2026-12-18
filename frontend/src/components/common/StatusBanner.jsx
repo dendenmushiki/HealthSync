@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { getFriendlyError, getTechnicalErrorDetails } from '../../utils/apiErrorMessages';
+import { getFriendlyError, getTechnicalErrorDetails, isNetworkUnavailable } from '../../utils/apiErrorMessages';
 import './StatusBanner.css';
 
 function StatusIcon() {
@@ -26,6 +26,8 @@ export default function StatusBanner({
   const displayMessage = message || (offline
     ? `Showing saved data from ${savedTime}. We couldn't reach the server. Your work is safe on this device.`
     : getFriendlyError(error));
+
+  if (offline || (!message && isNetworkUnavailable(error))) return null;
 
   return (
     <section

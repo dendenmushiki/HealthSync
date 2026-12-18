@@ -4,8 +4,6 @@ import {
   Baby,
   Calendar,
   CalendarDays,
-  ChevronsDownUp,
-  ChevronsUpDown,
   ClipboardList,
   Clock3,
   Download,
@@ -27,6 +25,7 @@ import {
 import api from '../../services/api/apiClient';
 import PageBanner from '../../components/common/PageBanner';
 import { AuthContext } from '../../context/AuthContext';
+import { isNetworkUnavailable } from '../../utils/apiErrorMessages';
 import { formatDateOnly, formatDateTimeInTimeZone, getDateInputValueInTimeZone } from '../../utils/dateUtils';
 import {
   CHILD_INDICATORS,
@@ -43,7 +42,6 @@ import {
   NutritionPiePanel,
   ReportLoading,
   ReportSection,
-  ReportScopeSummary,
   SaveState,
 } from './ReportComponents';
 import './ReportsPage.css';
@@ -237,11 +235,9 @@ const ReportsPage = () => {
   const [error, setError] = useState('');
   const [remarksError, setRemarksError] = useState('');
   const [remarksRetry, setRemarksRetry] = useState(0);
-  const [offlineNotice, setOfflineNotice] = useState('');
   const [retry, setRetry] = useState(0);
   const [remarks, setRemarks] = useState({});
   const [expanded, setExpanded] = useState(Object.fromEntries(REPORT_SECTIONS.map(({ id }) => [id, true])));
-  const [remarksOnly, setRemarksOnly] = useState(false);
   const [exportScope, setExportScope] = useState('all');
   const [drawer, setDrawer] = useState(null);
   const [generalNote, setGeneralNote] = useState('');
@@ -302,13 +298,11 @@ const ReportsPage = () => {
       if (requestId !== reportRequestIdRef.current) return;
       setReport(response.data.data);
       cacheReport(periodKey, response.data.data);
-      setOfflineNotice('');
     } catch (loadError) {
       if (requestId !== reportRequestIdRef.current) return;
       const cachedReport = readCachedReport(periodKey);
-      if (typeof navigator !== 'undefined' && !navigator.onLine && cachedReport) {
+      if (isNetworkUnavailable(loadError) && cachedReport) {
         setReport(cachedReport);
-        setOfflineNotice(`Showing the report saved on this device: ${cachedReport.metadata?.generatedAt ? formatDateTimeInTimeZone(cachedReport.metadata.generatedAt) : 'last available sync'}.`);
         setError('');
       } else {
         console.error('Unable to load HealthSync report data.', loadError);
@@ -349,8 +343,10 @@ const ReportsPage = () => {
       })
       .catch((loadError) => {
         if (active) {
-          setRemarksError('Saved remarks could not be loaded. Check the report_remarks migration and try refreshing.');
           console.error('Unable to load saved HealthSync report remarks.', loadError);
+          if (!isNetworkUnavailable(loadError)) {
+            setRemarksError('Saved remarks could not be loaded. Check the report_remarks migration and try refreshing.');
+          }
         }
       });
     return () => { active = false; };
@@ -435,15 +431,6 @@ const ReportsPage = () => {
     window.addEventListener('beforeunload', warnBeforeLeave);
     return () => window.removeEventListener('beforeunload', warnBeforeLeave);
   }, [remarks]);
-
-  const filterRows = useCallback((rows = []) => rows.filter((row) => (
-    !remarksOnly || Boolean(remarks[row.key]?.remark?.trim())
-  )), [remarks, remarksOnly]);
-  const sectionRows = useMemo(() => ({
-    'child-care': filterRows(tables['child-care']),
-    'maternal-care': filterRows(tables['maternal-care']),
-    'senior-registry': filterRows(tables['senior-registry']),
-  }), [filterRows, tables]);
 
   const openDrilldown = useCallback(async (row, sex, event) => {
     returnFocusRef.current = event?.currentTarget || document.activeElement;
@@ -625,9 +612,6 @@ const ReportsPage = () => {
   };
 
   const onDrilldown = (row, sex) => (event) => openDrilldown(row, sex, event);
-  const clearFilters = () => {
-    setRemarksOnly(false);
-  };
   const sectionIcons = {
     overview: LayoutDashboard,
     nutrition: HeartPulse,
@@ -722,7 +706,6 @@ const ReportsPage = () => {
         {periodError && <AlertBanner type="warning" title="Choose a valid reporting range" message="From must be on or before To, and To cannot be in the future." />}
         {error && <AlertBanner type="error" title="Report data could not be loaded" message={error.response?.data?.message || error.message || 'Unable to load the HealthSync report.'} onRetry={() => setRetry((value) => value + 1)} />}
         {remarksError && <AlertBanner type="warning" title="Remarks couldn't be loaded" message={remarksError} onRetry={() => { setRemarksError(''); setRemarksRetry((value) => value + 1); }} onDismiss={() => setRemarksError('')} />}
-        {offlineNotice && <AlertBanner type="info" message={offlineNotice} />}
         {reportIsStale && <AlertBanner type="warning" message="This report was generated more than 24 hours ago. Refresh before relying on it." />}
         {exportNotice && <AlertBanner type={exportNotice.type} message={exportNotice.message} onDismiss={() => setExportNotice(null)} />}
       </div>
@@ -732,19 +715,7 @@ const ReportsPage = () => {
 
       {report && !error && !periodError && (
         <>
-          <ReportScopeSummary
-            remarksOnly={remarksOnly}
-            onRemarksOnly={setRemarksOnly}
-          />
           <div className="fhsis-layout">
-            <div className="fhsis-section-actions" aria-label="Section controls">
-              <button type="button" onClick={() => setExpanded(Object.fromEntries(REPORT_SECTIONS.map(({ id }) => [id, true])))}>
-                <ChevronsUpDown aria-hidden="true" />Expand all
-              </button>
-              <button type="button" onClick={() => setExpanded(Object.fromEntries(REPORT_SECTIONS.map(({ id }) => [id, false])))}>
-                <ChevronsDownUp aria-hidden="true" />Collapse all
-              </button>
-            </div>
             <main className="fhsis-sections">
               {REPORT_SECTIONS.map((section) => {
                 const itemCount = sectionCount(section.id);
@@ -801,28 +772,24 @@ const ReportsPage = () => {
                           <NutritionPiePanel
                             key={table.key}
                             table={table}
-                            displayRows={filterRows(table.rows)}
+                            displayRows={table.rows}
                             remarks={remarks}
                             onRemarkChange={setRemarkValue}
                             onRemarkSave={saveRemarkNow}
                             canEdit={canEdit}
                             onDrilldown={onDrilldown}
-                            filtersActive={remarksOnly}
-                            onClearFilters={clearFilters}
                           />
                         ))}
                       </div>
                     ) : (
                       <IndicatorTable
                         title={section.title}
-                        rows={sectionRows[section.id] || []}
+                        rows={tables[section.id] || []}
                         remarks={remarks}
                         onRemarkChange={setRemarkValue}
                         onRemarkSave={saveRemarkNow}
                         canEdit={canEdit}
                         onDrilldown={onDrilldown}
-                        filtersActive={remarksOnly}
-                        onClearFilters={clearFilters}
                       />
                     )}
                   </ReportSection>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { formatDateLabel } from '../../utils/dateUtils';
 import { getNutritionRecord } from '../../services/api/nutritionRecordsService';
@@ -25,6 +25,8 @@ const TYPES = {
 
 const NutritionRecordDetailPage = () => {
   const { type, id } = useParams();
+  const location = useLocation();
+  const returnTo = location.state?.from || '/nutrition';
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -53,7 +55,7 @@ const NutritionRecordDetailPage = () => {
 
   if (loading) return <main className="health-record-detail-page health-record-document-page" aria-busy="true"><p>Loading health record…</p></main>;
   if (error || !record || !typeInfo) return <main className="health-record-detail-page health-record-document-page">
-    <section className="health-record-state-card"><h1>Health record unavailable</h1><p>{error || 'This health record could not be found.'}</p><Link className="health-record-secondary-button" to="/nutrition">Back to Nutritional Monitoring</Link></section>
+    <section className="health-record-state-card"><h1>Health record unavailable</h1><p>{error || 'This health record could not be found.'}</p><Link className="health-record-secondary-button" to={returnTo}>Back to Nutritional Monitoring</Link></section>
   </main>;
 
   const residentName = [record.first_name, record.middle_name, record.last_name, record.suffix].filter(Boolean).join(' ') || 'Resident';
@@ -65,7 +67,7 @@ const NutritionRecordDetailPage = () => {
         <span>{typeInfo.label} · {formatDateLabel(record.record_date) || 'Date not recorded'} · Status: {record.status || '—'}</span>
       </div>
       <div className="health-record-document-toolbar-actions">
-        <Link to="/nutrition"><ArrowLeft size={16} aria-hidden="true" />Back to Health Records</Link>
+        <Link to={returnTo}><ArrowLeft size={16} aria-hidden="true" />Back to Health Records</Link>
         <button type="button" onClick={() => window.print()}><Printer size={15} aria-hidden="true" />Print / Save PDF</button>
       </div>
     </div>

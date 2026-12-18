@@ -6215,7 +6215,6 @@ body { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-s
 .resident-breadcrumb { display: flex; align-items: center; gap: .55rem; margin: 0 0 1rem; color: var(--hs-muted); font-size: .82rem; }
 .resident-breadcrumb a { color: var(--hs-primary); font-weight: 600; text-decoration: none; }
 .resident-breadcrumb [aria-current='page'] { overflow: hidden; color: var(--hs-text); text-overflow: ellipsis; white-space: nowrap; }
-.resident-offline-notice { margin: 0 0 .85rem; padding: .65rem .8rem; border: 1px solid var(--resident-warning); border-radius: .55rem; background: var(--resident-warning-bg); color: var(--hs-text); font-size: .8rem; }
 .resident-profile-card, .resident-detail-info-card { border: 1px solid var(--hs-border); border-radius: 14px; background: var(--hs-surface); box-shadow: 0 5px 18px rgba(15, 23, 42, .045); }
 .resident-profile-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.25rem 1.5rem; align-items: center; padding: 1.25rem 1.4rem; }
 .resident-profile-main { display: flex; min-width: 0; align-items: center; gap: 1.1rem; }
@@ -6287,7 +6286,6 @@ body { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-s
 .resident-snapshot-date strong { color: var(--hs-text); font-size: .8rem; font-weight: 600; text-align: right; }
 .resident-nutrition-badge { padding: .2rem .5rem; border-radius: 999px; background: var(--hs-background); color: var(--hs-text); font-size: .7rem; font-weight: 700; }
 .resident-nutrition-badge.warning { background: var(--resident-warning-bg); color: var(--resident-warning); }
-.resident-snapshot-hint { margin: .85rem 0 0; color: var(--hs-muted); font-size: .72rem; line-height: 1.45; }
 .resident-alerts-card { padding: 1rem; }
 .resident-alert-item, .resident-no-alerts { display: flex; align-items: flex-start; gap: .65rem; padding: .7rem; border-radius: .6rem; }
 .resident-alert-item.warning { background: var(--resident-warning-bg); color: var(--resident-warning); }
@@ -6852,7 +6850,6 @@ html[data-theme='dark'] .clinical-bmi-obese { background: #4a252b; color: #ffb7b
 .residents-loading-bar { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; overflow: hidden; background: var(--residents-background); }
 .residents-loading-bar::after { display: block; width: 30%; height: 100%; background: var(--residents-primary); content: ''; animation: residents-loading 1.1s ease-in-out infinite; }
 @keyframes residents-loading { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
-.residents-offline-note { margin-bottom: .65rem; padding: .6rem .75rem; border: 1px solid #d5ac57; border-radius: .55rem; background: color-mix(in srgb, #d5ac57 12%, var(--residents-surface)); color: var(--residents-text); font-size: .8rem; }
 .residents-error-banner { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem .85rem; border: 1px solid #c94b57; border-radius: .6rem; background: color-mix(in srgb, #c94b57 8%, var(--residents-surface)); color: #a32935; font-size: .84rem; }
 .residents-error-banner button { padding: .35rem .55rem; border: 1px solid currentColor; border-radius: .4rem; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .residents-results-list { min-width: 0; }
@@ -7087,7 +7084,6 @@ html[data-theme='dark'] .residents-error-banner { background: #3a2229; color: #f
   .residents-toolbar,
   .residents-active-filters,
   .residents-results-heading,
-  .residents-offline-note,
   .residents-error-banner,
   .residents-skeleton-list,
   .residents-empty-state { margin-right: .75rem; margin-left: .75rem; }
@@ -9872,7 +9868,6 @@ html:not([data-theme='dark']) .healthsync-content-panel .resident-health-card.st
     padding: 8px;
   }
 
-  .resident-records-surface > .residents-offline-note,
   .resident-records-surface > .resident-directory-toolbar,
   .resident-records-surface > .residents-active-filters,
   .resident-records-surface > .residents-results-heading,
@@ -11284,7 +11279,6 @@ html[data-theme='dark'] .resident-form-error-banner { border-color: color-mix(in
 .resident-details-page .resident-breadcrumb a svg { color: var(--resident-info); }
 .resident-details-page .resident-breadcrumb-divider { color: #a3aeb8; }
 .resident-details-page .resident-breadcrumb [aria-current='page'] { min-width: 0; color: var(--resident-info); font-weight: 600; }
-.resident-details-page .resident-offline-notice { margin-bottom: 1rem; padding: .75rem .9rem; border: 1px solid #f1d392; border-radius: 10px; background: var(--resident-warning-bg); color: var(--resident-text); font-size: .85rem; }
 
 .resident-details-page .resident-profile-card,
 .resident-details-page .resident-detail-info-card {
@@ -11385,7 +11379,6 @@ html[data-theme='dark'] .resident-form-error-banner { border-color: color-mix(in
 .resident-details-page .resident-snapshot-date strong { color: var(--resident-text); font-size: .79rem; }
 .resident-details-page .resident-nutrition-badge { background: var(--resident-raised); color: var(--resident-text); }
 .resident-details-page .resident-nutrition-badge.warning { background: var(--resident-warning-bg); color: var(--resident-warning); }
-.resident-details-page .resident-snapshot-hint { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--resident-border); color: var(--resident-muted); font-size: .74rem; }
 .resident-details-page .resident-alert-item,
 .resident-details-page .resident-no-alerts { gap: .7rem; padding: .8rem; border: 1px solid transparent; border-radius: 11px; }
 .resident-details-page .resident-alert-item.warning { background: var(--resident-warning-bg); color: var(--resident-warning); }
@@ -11483,7 +11476,6 @@ html[data-theme='dark'] .resident-details-page .resident-profile-avatar { border
 html[data-theme='dark'] .resident-details-page .resident-profile-avatar-initials { color: var(--resident-info); }
 html[data-theme='dark'] .resident-details-page .resident-quick-fact { background: var(--resident-raised); }
 html[data-theme='dark'] .resident-details-page .resident-no-alerts { border-color: rgba(134, 239, 172, .2); }
-html[data-theme='dark'] .resident-details-page .resident-offline-notice { border-color: rgba(250, 204, 21, .24); }
 html[data-theme='dark'] .resident-details-page .resident-toast { box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
 
 @media (max-width: 1023px) {
@@ -13099,9 +13091,7 @@ html[data-theme='dark'] #maternal-form-page .maternal-control::placeholder { col
 .healthsync-shell:has(.hs-settings-page) .healthsync-topbar-user .badge { text-transform: uppercase; }
 
 .hs-settings-tabs-wrap {
-  position: sticky;
-  z-index: 25;
-  top: 0;
+  position: relative;
   margin: 0 0 18px;
   background: var(--settings-page);
 }
@@ -14427,3 +14417,22 @@ html[data-theme='dark'] .hs-backup-status--running { background: rgba(20,184,166
   }
 }
  .healthsync-not-synced-badge{display:inline-flex;align-items:center;margin-left:.5rem;padding:.15rem .45rem;border-radius:999px;background:#fff4d6;color:#7a5200;font-size:.72rem;font-weight:700;white-space:nowrap}
+
+html:not([data-theme='dark']) .healthsync-content-panel .healthsync-form-card:has(form):not([class*='icon']):not([class*='status']):not([class*='badge']):not([class*='alert']):not([class*='feature']) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+html[data-theme='dark'] .healthsync-content-panel .healthsync-form-card:has(form):not([class*='icon']):not([class*='status']):not([class*='alert']) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+html:not([data-theme='dark']) .healthsync-content-panel .bmi-computation-card:not([class*='icon']):not([class*='status']):not([class*='badge']):not([class*='alert']):not([class*='feature']),
+html[data-theme='dark'] .healthsync-content-panel .bmi-computation-card:not([class*='feature']):not([class*='icon']):not([class*='status']):not([class*='alert']) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}

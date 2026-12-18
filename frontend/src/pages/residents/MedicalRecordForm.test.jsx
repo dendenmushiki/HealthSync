@@ -47,7 +47,7 @@ test('clinical form shows profile demographics as read-only and keeps record fie
     occupation: 'Teacher'
   }} /></MemoryRouter>);
 
-  await screen.findByRole('heading', { name: 'Patient Demographics' });
+  await screen.findByRole('heading', { name: 'Resident Demographics' });
   expect(screen.queryByText('Visit history')).not.toBeInTheDocument();
   expect(screen.getByText('Santos, Ana Maria Jr.')).toBeInTheDocument();
   expect(screen.getByText('January 5, 1981')).toBeInTheDocument();
@@ -88,7 +88,8 @@ test('legacy clinical records open in the current form and save back to the lega
   </MemoryRouter>);
 
   expect(await screen.findByDisplayValue('Three days of cough.')).toBeInTheDocument();
-  expect(screen.getByText('Keep this legacy note.')).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Legacy record information' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Keep this legacy note.')).not.toBeInTheDocument();
   expect(screen.getByDisplayValue('Penicillin')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Assessment'), { target: { value: 'Follow-up needed' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -112,7 +113,7 @@ test('clinical demographics lead the form and PMH details appear alongside nativ
     sex: 'female'
   }} /></MemoryRouter>);
 
-  await screen.findByRole('heading', { name: 'Patient Demographics' });
+  await screen.findByRole('heading', { name: 'Resident Demographics' });
   expect(screen.queryByText('Visit history')).not.toBeInTheDocument();
   const form = container.querySelector('.clinical-form-content');
   expect(form.firstElementChild).toHaveAttribute('id', 'clinical-section-patient-demographics');
@@ -139,7 +140,7 @@ test('clinical form includes the requested menstrual and pregnancy history field
     sex: 'female'
   }} /></MemoryRouter>);
 
-  await screen.findByRole('heading', { name: 'Patient Demographics' });
+  await screen.findByRole('heading', { name: 'Resident Demographics' });
   expect(screen.getByRole('heading', { name: 'Menstrual History', level: 3 })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Pregnancy History', level: 3 })).toBeInTheDocument();
   expect(screen.getByRole('spinbutton', { name: 'Menarche' })).toBeInTheDocument();
@@ -167,7 +168,7 @@ test('past surgical history reveals operation fields for Yes and clears them for
     sex: 'female'
   }} /></MemoryRouter>);
 
-  await screen.findByRole('heading', { name: 'Patient Demographics' });
+  await screen.findByRole('heading', { name: 'Resident Demographics' });
   const historyRow = container.querySelector('[id="clinical-section-Past Surgical History"] .clinical-history-prompt-row');
   fireEvent.click(within(historyRow).getByLabelText('Past surgical history: Yes'));
   fireEvent.click(within(historyRow).getByRole('button', { name: 'Add operation' }));
@@ -228,13 +229,13 @@ test('discard confirms dirty changes and returns to resident details', async () 
     </Routes>
   </MemoryRouter>);
 
-  await screen.findByRole('heading', { name: 'Patient Demographics' });
+  await screen.findByRole('heading', { name: 'Resident Demographics' });
   fireEvent.change(screen.getByRole('combobox', { name: /Client Type/ }), { target: { value: 'New' } });
   fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
   expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   expect(screen.getByText('Your entered information will be lost.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
-  expect(screen.getByRole('heading', { name: 'Patient Demographics' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Resident Demographics' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
   expect(await screen.findByRole('heading', { name: 'Resident details' })).toBeInTheDocument();
@@ -259,9 +260,9 @@ test.each([
     contact_no: '09123456789'
   }} /></MemoryRouter>);
 
-  await screen.findByRole('heading', { name: 'Patient Demographics' });
+  await screen.findByRole('heading', { name: 'Resident Demographics' });
   expect(screen.queryByText('Visit history')).not.toBeInTheDocument();
-  expect(screen.getAllByText('Patient Demographics').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Resident Demographics').length).toBeGreaterThan(0);
   expect(screen.getAllByText(firstSection).length).toBeGreaterThan(0);
   expect(screen.getAllByText(secondSection).length).toBeGreaterThan(0);
   expect(screen.getAllByText('HH-8').length).toBeGreaterThan(0);
@@ -330,7 +331,7 @@ test.each(['child', 'immunization'])('%s discard returns to resident details aft
     </Routes>
   </MemoryRouter>);
 
-  await screen.findByRole('heading', { name: 'Patient Demographics' });
+  await screen.findByRole('heading', { name: 'Resident Demographics' });
   fireEvent.change(screen.getByLabelText('Religion'), { target: { value: 'Changed' } });
   fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
   const dialog = screen.getByRole('alertdialog');
@@ -350,7 +351,7 @@ test('immunization growth rows and screening dates remain in the saved payload',
     household_no: 'HH-8'
   }} /></MemoryRouter>);
 
-  await screen.findByRole('heading', { name: 'Patient Demographics' });
+  await screen.findByRole('heading', { name: 'Resident Demographics' });
   expect(screen.queryByText('Visit history')).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Date of Newborn Screening'), { target: { value: '2025-01-12' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add Row' }));

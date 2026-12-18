@@ -237,11 +237,6 @@ html[data-theme='dark'] #root .residents-directory-page .resident-category-tabs 
   color: var(--accent);
 }
 
-#root .residents-directory-page .residents-offline-note {
-  border-color: var(--warning);
-  background: var(--warning-soft);
-  color: var(--text);
-}
 
 #root .residents-directory-page .residents-error-banner {
   border-color: var(--danger);

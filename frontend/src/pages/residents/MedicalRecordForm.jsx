@@ -438,7 +438,7 @@ const MedicalRecordForm = ({ recordType, resident }) => {
         <section id="medical-demographics" className="clinical-card clinical-card-full">
           <div className="clinical-card-heading clinical-card-heading-with-action">
             <span>{recordType === 'child' ? <Baby size={18} strokeWidth={1.8} aria-hidden="true" /> : <UserRound size={18} strokeWidth={1.8} aria-hidden="true" />}</span>
-            <div><h2>Patient Demographics</h2><p>Profile details are read-only; record-specific information can be completed below.</p></div>
+            <div><h2>Resident Demographics</h2><p>Profile details are read-only; record-specific information can be completed below.</p></div>
             <Link to={`/residents/${resident.resident_id}/edit`} className="clinical-edit-profile-link"><ExternalLink size={14} strokeWidth={1.8} aria-hidden="true" />Edit in resident profile</Link>
           </div>
           <div className="clinical-section-body">

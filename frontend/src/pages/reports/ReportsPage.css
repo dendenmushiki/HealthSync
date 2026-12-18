@@ -681,15 +681,6 @@
   cursor: pointer;
 }
 
-.fhsis-offline-notice {
-  padding: .7rem .8rem;
-  border: 1px solid var(--fhsis-border);
-  border-radius: 9px;
-  background: var(--fhsis-surface-soft);
-  color: var(--fhsis-text);
-  font-size: .75rem;
-}
-
 .fhsis-no-rows {
   padding: 1rem !important;
   color: var(--fhsis-muted);
@@ -1304,7 +1295,6 @@
   body.healthsync-print-report .fhsis-section-nav,
   body.healthsync-print-report .fhsis-quality-controls,
   body.healthsync-print-report .fhsis-report-actions,
-  body.healthsync-print-report .fhsis-offline-notice,
   body.healthsync-print-report .fhsis-inline-error,
   body.healthsync-print-report .fhsis-drawer-backdrop,
   body.healthsync-print-report .fhsis-refresh {
@@ -1916,7 +1906,6 @@ html[data-theme='dark'] .fhsis-alert.is-success { background: rgba(74, 222, 128,
   box-shadow: var(--fhsis-shadow);
 }
 
-.fhsis-report-scope { grid-template-columns: minmax(0, 1fr) auto; }
 .fhsis-quality-heading { display: flex; min-width: 0; align-items: flex-start; gap: 12px; }
 .fhsis-quality-icon,
 .fhsis-note-icon {

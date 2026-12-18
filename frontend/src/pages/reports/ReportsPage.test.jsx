@@ -62,7 +62,8 @@ describe('ReportsPage', () => {
     expect(within(childTable).getByRole('row', { name: /BCG/i })).toBeInTheDocument();
     expect(screen.queryByText('Not tracked')).not.toBeInTheDocument();
     expect(screen.getAllByRole('heading', { name: 'HealthSync Community Health Report' })).not.toHaveLength(0);
-    expect(screen.getAllByText(/not a complete FHSIS submission/i)).not.toHaveLength(0);
+    expect(screen.queryByText(/not a complete FHSIS submission/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /remarks only/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: /hide not-tracked/i })).not.toBeInTheDocument();
     expect(screen.queryByText('Noted by / Approved by')).not.toBeInTheDocument();
     expect(screen.queryByText('Signature over printed name')).not.toBeInTheDocument();
@@ -90,13 +91,40 @@ describe('ReportsPage', () => {
     expect(screen.queryByRole('link', { name: 'Set jurisdiction' })).not.toBeInTheDocument();
   });
 
-  test('removes the section navigator and keeps compact expand and collapse controls', async () => {
+  test('shows report sections expanded without report-wide controls', async () => {
     renderReportsPage();
     await screen.findAllByRole('heading', { name: 'HealthSync Community Health Report' });
 
     expect(screen.queryByRole('navigation', { name: 'Report sections' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Expand all/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Collapse all/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Expand all|Collapse all/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /Remarks only/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Collapse Overview' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Collapse Nutritional monitoring' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('does not show a remarks warning for a network failure', async () => {
+    api.get.mockImplementation((path) => {
+      if (path === '/reports/fhsis/remarks') return Promise.reject({ message: 'Network Error' });
+      if (path === '/reports/fhsis') return Promise.resolve({ data: { success: true, data: reportData } });
+      return Promise.reject(new Error(`Unexpected report endpoint: ${path}`));
+    });
+
+    renderReportsPage();
+    await screen.findByRole('table', { name: 'Child care & immunization indicators' });
+
+    expect(screen.queryByText("Remarks couldn't be loaded")).not.toBeInTheDocument();
+  });
+
+  test('keeps the remarks migration warning for a server error', async () => {
+    api.get.mockImplementation((path) => {
+      if (path === '/reports/fhsis/remarks') return Promise.reject({ response: { status: 500 } });
+      if (path === '/reports/fhsis') return Promise.resolve({ data: { success: true, data: reportData } });
+      return Promise.reject(new Error(`Unexpected report endpoint: ${path}`));
+    });
+
+    renderReportsPage();
+
+    expect(await screen.findByText("Remarks couldn't be loaded")).toBeInTheDocument();
   });
 
   test('labels clinical records as an all-module total and opens its drilldown', async () => {

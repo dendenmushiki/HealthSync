@@ -20,7 +20,6 @@ import {
   MoreHorizontal,
   RotateCcw,
   Scale,
-  ShieldCheck,
   Stethoscope,
   Syringe,
   Table2,
@@ -85,31 +84,6 @@ export function ReportSection({ section, Icon, itemCount, expanded, onToggle, ch
       </header>
       <div className="fhsis-section-content" id={`fhsis-content-${section.id}`} hidden={!expanded}>
         {children}
-      </div>
-    </section>
-  );
-}
-
-export function ReportScopeSummary({ remarksOnly, onRemarksOnly }) {
-  return (
-    <section className="fhsis-quality-card fhsis-report-scope" aria-labelledby="fhsis-quality-title">
-      <div className="fhsis-quality-heading">
-        <span className="fhsis-quality-icon" aria-hidden="true"><ShieldCheck /></span>
-        <div>
-          <span className="fhsis-eyebrow">Report scope</span>
-          <h2 id="fhsis-quality-title">HealthSync-recorded indicators only</h2>
-          <p>This report includes measures supported by records entered in HealthSync. It is not a complete FHSIS submission; zero means no matching HealthSync records were found for the selected period.</p>
-        </div>
-      </div>
-      <div className="fhsis-quality-controls">
-        <label className="fhsis-switch">
-          <input type="checkbox" role="switch" checked={remarksOnly} onChange={(event) => onRemarksOnly(event.target.checked)} />
-          <span className="fhsis-switch-track" aria-hidden="true" />
-          <span>Remarks only</span>
-          <button type="button" className="fhsis-switch-help" title="Shows indicators with a saved or in-progress remark." aria-label="Remarks only help" onClick={(event) => { event.preventDefault(); event.stopPropagation(); }}><Info /></button>
-          <MessageSquareText aria-hidden="true" className="fhsis-switch-leading-icon" />
-        </label>
-        {remarksOnly && <span className="fhsis-filter-chip">Filter active</span>}
       </div>
     </section>
   );
@@ -206,14 +180,13 @@ function IndicatorIdentity({ row }) {
   );
 }
 
-export function IndicatorTable({ title, rows, remarks, onRemarkChange, onRemarkSave, canEdit, onDrilldown, filtersActive = false, onClearFilters }) {
+export function IndicatorTable({ title, rows, remarks, onRemarkChange, onRemarkSave, canEdit, onDrilldown }) {
   return (
     <>
       {!rows.length ? (
         <div className="fhsis-filter-empty" role="status">
           <Info aria-hidden="true" />
-          <span>No indicators match the current filters.</span>
-          {filtersActive && <button type="button" onClick={onClearFilters}>Clear filters</button>}
+          <span>No indicators available.</span>
         </div>
       ) : (
         <div className="fhsis-table-wrap">
@@ -418,7 +391,7 @@ function PieChartWithLegend({ rows, total, title }) {
   );
 }
 
-export function NutritionPiePanel({ table, displayRows = table.rows, remarks, onRemarkChange, onRemarkSave, canEdit, onDrilldown, filtersActive, onClearFilters }) {
+export function NutritionPiePanel({ table, displayRows = table.rows, remarks, onRemarkChange, onRemarkSave, canEdit, onDrilldown }) {
   const [view, setView] = useState('chart');
   const rows = table.rows;
   const totalRow = rows.find((row) => row.isTotal);
@@ -447,8 +420,6 @@ export function NutritionPiePanel({ table, displayRows = table.rows, remarks, on
             onRemarkSave={onRemarkSave}
             canEdit={canEdit}
             onDrilldown={onDrilldown}
-            filtersActive={filtersActive}
-            onClearFilters={onClearFilters}
           />
         </div>
         <p className="fhsis-nutrition-total"><span>{totalLabel}</span><strong>{numberFormat.format(total)}</strong></p>

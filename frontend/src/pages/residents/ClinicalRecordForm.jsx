@@ -35,7 +35,6 @@ import { formatDateOnly, getLocalDateInputValue, getLocalTimeInputValue, toDateI
 import { getProfilePhotoUrl } from '../../utils/profilePhoto';
 import { medicalRecordForms } from './medicalRecordFormConfig';
 import {
-  getLegacyClinicalPreservedFields,
   LEGACY_CLINICAL_EDITABLE_FIELDS,
   legacyClinicalFormToPayload,
   legacyClinicalRecordToForm,
@@ -752,12 +751,6 @@ const ClinicalRecordForm = ({ resident }) => {
   return <div className="clinical-record-workspace">
     {error && <div className="clinical-error-banner" role="alert"><Icon name="alert" />{error}<button type="button" onClick={() => isLegacyClinical ? setLegacyRetry((current) => current + 1) : refreshRecords()}>Try again</button></div>}
     {message && <div className="clinical-success-banner" role="status">{message}</div>}
-    {isLegacyClinical && legacyRecord && <section className="clinical-card clinical-card-full clinical-legacy-context" aria-label="Legacy record information">
-      <div className="clinical-section-body">
-        <p>This older clinical record is being edited in the current form. Details that the legacy record does not support remain unchanged.</p>
-        {getLegacyClinicalPreservedFields(legacyRecord).map(([label, value]) => <p key={label}><strong>{label}:</strong> {value}</p>)}
-      </div>
-    </section>}
     {availableDraft && <div className="clinical-draft-prompt" role="status"><div><strong>Draft available</strong><span>Saved {new Date(availableDraft.savedAt).toLocaleString()} on this device.</span></div><button type="button" onClick={restoreDraft}>Restore draft</button><button type="button" className="clinical-text-button" onClick={discardDraft}>Discard draft</button></div>}
 
     <section className="clinical-patient-banner" aria-label="Resident profile">
@@ -775,7 +768,7 @@ const ClinicalRecordForm = ({ resident }) => {
         <section id="clinical-section-patient-demographics" className="clinical-card clinical-card-full">
           <div className="clinical-card-heading clinical-card-heading-with-action">
             <span><Icon name="person" /></span>
-            <div><h2>Patient Demographics</h2><p>Resident profile details and additional clinical information.</p></div>
+            <div><h2>Resident Demographics</h2><p>Resident profile details and additional clinical information.</p></div>
             <a className="clinical-edit-profile-link" href={`/residents/${resident.resident_id}/edit`}><Icon name="external" />Edit in resident profile</a>
           </div>
           <div className="clinical-section-body">

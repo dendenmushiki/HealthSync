@@ -1,4 +1,4 @@
-import { getFriendlyError, getTechnicalErrorDetails } from './apiErrorMessages';
+import { getFriendlyError, getTechnicalErrorDetails, isNetworkUnavailable } from './apiErrorMessages';
 
 const originalOnLine = Object.getOwnPropertyDescriptor(window.navigator, 'onLine');
 
@@ -21,6 +21,13 @@ test.each([
 test('maps unavailable network state to the offline message', () => {
   Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
   expect(getFriendlyError({ message: 'request failed' })).toBe("You're offline. Showing data saved on this device.");
+  expect(isNetworkUnavailable({ message: 'request failed' })).toBe(true);
+});
+
+test('classifies connection failures without hiding server responses', () => {
+  Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+  expect(isNetworkUnavailable({ code: 'ECONNABORTED', message: 'timeout of 10000ms exceeded' })).toBe(true);
+  expect(isNetworkUnavailable({ response: { status: 500 } })).toBe(false);
 });
 
 test('maps technical strings and retains actionable server validation messages', () => {

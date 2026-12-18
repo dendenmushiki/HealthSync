@@ -187,6 +187,7 @@
 .nutrition-record-drawer-title small { color:var(--nr-muted); }
 .nutrition-record-drawer-body { min-height:0; flex:1; overflow-y:auto; padding:14px; }
 .nutrition-record-drawer footer { display:flex; justify-content:flex-end; gap:8px; padding:10px 14px; border-top:1px solid var(--nr-border); }
+.nutrition-record-drawer footer a { text-decoration:none; }
 html[data-theme='dark'] .nutrition-records-page {
   --nr-page:#0b1220; --nr-surface:#111c2e; --nr-raised:#16233a; --nr-border:#22304a; --nr-text:#e5e7eb; --nr-muted:#94a3b8;
   --nr-teal:#2dd4bf; --nr-teal-hover:#12b5ad; --nr-teal-tint:rgba(45,212,191,.10); --nr-focus:rgba(45,212,191,.40); --nr-danger:#f87171;

@@ -86,7 +86,6 @@ const ResidentsPage = () => {
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [showingOfflineCache, setShowingOfflineCache] = useState(false);
   const [activeTab, setActiveTab] = useState('directory');
   const [openFilter, setOpenFilter] = useState('');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -146,7 +145,6 @@ const ResidentsPage = () => {
       if (!response?.success) throw new Error(response?.message || 'Unable to load residents.');
       const data = response.data || {};
       setItems(data.items || []);
-      setShowingOfflineCache(Boolean(data.offline));
       const totalPages = data.pagination?.totalPages ?? Math.ceil((data.total || 0) / urlState.pageSize);
       setPagination(data.pagination || { page: urlState.page, limit: urlState.pageSize, total: data.total || 0, totalPages });
       if (totalPages > 0 && urlState.page > totalPages) updateQueryParams({ page: totalPages === 1 ? '' : totalPages });
@@ -280,7 +278,6 @@ const ResidentsPage = () => {
       {statsError && <StatusBanner error={statsError} retry={fetchStats} />}
 
       <section className="residents-surface resident-records-surface" aria-label="Resident directory">
-        {showingOfflineCache && <div className="residents-offline-note" role="status">Offline view: showing residents previously loaded on this device.</div>}
         <div className="resident-directory-toolbar" ref={toolbarRef}>
           <div className="resident-category-tabs" role="tablist" aria-label="Resident category">
             {categories.map(({ value, label, icon: Icon }) => (
@@ -339,7 +336,8 @@ const ResidentsPage = () => {
           <div className="resident-record-workspace">
             <div className="resident-record-table-area">
               <ResidentsTable items={items} sort={urlState.sort} onSort={setSort}
-                onSelect={setSelectedResident} selectedId={selectedResident?.resident_id} />
+                onSelect={setSelectedResident} selectedId={selectedResident?.resident_id}
+                editState={{ from: `${location.pathname}${location.search}` }} />
               <Pagination currentPage={urlState.page} totalPages={pagination.totalPages} first={first} last={last}
                 total={pagination.total} itemLabel="residents" onPageChange={setPage} compact />
             </div>

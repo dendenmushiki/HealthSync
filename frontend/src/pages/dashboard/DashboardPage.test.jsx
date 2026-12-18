@@ -92,17 +92,13 @@ test('reports dashboard readiness only after its initial summary request resolve
   await waitFor(() => expect(onInitialLoad).toHaveBeenCalledWith(null));
 });
 
-test('shows one friendly saved-data banner and keeps timeout details collapsed', async () => {
+test('keeps cached dashboard data without showing a connection warning', async () => {
   renderDashboard();
 
-  const message = await screen.findByText(/Showing saved data from/);
-  const banner = message.closest('.hs-status-banner');
-  expect(banner).toHaveTextContent(/Showing saved data from/);
-  expect(banner).toHaveTextContent(/Your work is safe on this device/);
+  expect(await screen.findByText('Registered residents')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument());
+  expect(screen.queryByText(/Showing saved data from|You're offline|Can't reach the server/i)).not.toBeInTheDocument();
   expect(screen.queryByText(/timeout of 10000ms exceeded/)).not.toBeInTheDocument();
-  expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-  expect(banner).toHaveTextContent('timeout of 10000ms exceeded');
 });
 
 test('places the reporting period control in the greeting banner without a dashboard toolbar', async () => {
@@ -120,25 +116,6 @@ test('places the reporting period control in the greeting banner without a dashb
   expect(screen.getByLabelText('To')).toBeInTheDocument();
   await waitFor(() => expect(summaryRequestCount()).toBe(2));
   await waitFor(() => expect(idb.putToStore).toHaveBeenCalled());
-});
-
-test('a successful manual retry dismisses the banner and announces the dashboard update', async () => {
-  let summaryRequests = 0;
-  mockDashboardApi(() => {
-    summaryRequests += 1;
-    return summaryRequests === 1
-      ? Promise.reject({ code: 'ECONNABORTED', message: 'timeout of 10000ms exceeded' })
-      : Promise.resolve({ data: { success: true, data: summary } });
-  });
-  renderDashboard();
-
-  const message = await screen.findByText(/Showing saved data from/);
-  const retryButton = within(message.closest('.hs-status-banner')).getByRole('button', { name: 'Try again' });
-  await waitFor(() => expect(retryButton).toBeEnabled());
-  fireEvent.click(retryButton);
-  await waitFor(() => expect(summaryRequestCount()).toBe(2));
-  expect(await screen.findByText('Dashboard updated')).toBeInTheDocument();
-  expect(screen.queryByText(/Showing saved data from/)).not.toBeInTheDocument();
 });
 
 test('renders the redesigned dashboard panels with summary data from the server', async () => {

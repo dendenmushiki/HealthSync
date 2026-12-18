@@ -147,10 +147,12 @@ const Field = ({ id, label, required, error, hint, className = '', children }) =
   );
 };
 
-const PageHeader = ({ isEditing, displayName, age, photoUrl, initials }) => (
+const PageHeader = ({ isEditing, displayName, age, photoUrl, initials, backTo, backLabel, onBack }) => (
   <>
     <nav className="resident-form-breadcrumb" aria-label="Breadcrumb">
-      <Link to="/residents">Residents</Link><span aria-hidden="true">/</span>
+      <Link to={backTo} onClick={(event) => { if (onBack) { event.preventDefault(); onBack(); } }}>
+        {backLabel === 'Back to resident profile' ? 'Resident profile' : 'Residents'}
+      </Link><span aria-hidden="true">/</span>
       {isEditing
         ? <><span>{displayName}</span><span aria-hidden="true">/</span><span aria-current="page">Edit</span></>
         : <span aria-current="page">Add resident</span>}
@@ -168,7 +170,9 @@ const PageHeader = ({ isEditing, displayName, age, photoUrl, initials }) => (
         {photoUrl ? <img src={photoUrl} alt="" /> : <span>{initials}</span>}
         <div><strong>{displayName}</strong><small>{age === null ? 'Age not provided' : `${age} years old`}</small></div>
       </div>}
-      {!isEditing && <Link to="/residents" className="resident-form-secondary-button"><ArrowLeft size={16} aria-hidden="true" />Back to resident list</Link>}
+      <Link to={backTo} className="resident-form-secondary-button" onClick={(event) => { if (onBack) { event.preventDefault(); onBack(); } }}>
+        <ArrowLeft size={16} aria-hidden="true" />{backLabel}
+      </Link>
     </header>
   </>
 );
@@ -269,6 +273,10 @@ const ResidentForm = ({ onBack }) => {
   const { user } = useContext(AuthContext);
   const location = useLocation();
   const navigate = useNavigate();
+  const backTo = location.state?.from || (id ? `/residents/${id}` : '/residents');
+  const backLabel = id && String(backTo).split(/[?#]/)[0] === `/residents/${id}`
+    ? 'Back to resident profile'
+    : 'Back to resident list';
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(Boolean(id));
   const [saving, setSaving] = useState(false);
@@ -318,10 +326,11 @@ const ResidentForm = ({ onBack }) => {
     }
   }, [dirty]);
 
-  const leaveToResidents = useCallback(() => {
+  const leaveToPreviousPage = useCallback(() => {
     if (onBack) onBack();
-    else navigate('/residents');
-  }, [navigate, onBack]);
+    else navigate(backTo);
+  }, [backTo, navigate, onBack]);
+  const handleBack = useCallback(() => requestLeave(leaveToPreviousPage), [leaveToPreviousPage, requestLeave]);
 
   useEffect(() => {
     if (!id) {
@@ -662,7 +671,8 @@ const ResidentForm = ({ onBack }) => {
 
   return (
     <main className="resident-form-page">
-      <PageHeader isEditing={Boolean(id)} displayName={displayName} age={age} photoUrl={photoUrl} initials={initials} />
+      <PageHeader isEditing={Boolean(id)} displayName={displayName} age={age} photoUrl={photoUrl} initials={initials}
+        backTo={backTo} backLabel={backLabel} onBack={handleBack} />
       {(error || locationError || sitioError) && <div className="resident-form-error-banner" role="alert"><AlertCircle size={18} strokeWidth={1.8} aria-hidden="true" /><span>{error || locationError || sitioError}</span></div>}
       <FormSectionNavigation />
 
@@ -837,7 +847,7 @@ const ResidentForm = ({ onBack }) => {
 
           <FormActions dirty={dirty} saving={saving}
             disabled={(Boolean(id) && !dirty) || Boolean(successRedirect)}
-            onDiscard={() => requestLeave(leaveToResidents)} />
+            onDiscard={handleBack} />
         </form>
       </div>
 

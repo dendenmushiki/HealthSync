@@ -83,7 +83,7 @@ function ConfiguredField({ field, data }) {
 function PatientInformation({ type, resident, data }) {
   const config = medicalRecordForms[type];
   if (config) {
-    return <HealthRecordDocumentSection title="Patient Information">
+    return <HealthRecordDocumentSection title="Resident Information">
       <dl className="health-record-document-grid">
         {config.demographics.map((field) => <HealthRecordDocumentField key={field.name} label={field.name === 'sex' ? 'Sex' : field.name === 'family_serial_number' ? 'Family Serial Number' : field.name === 'philhealth_number' ? 'PhilHealth Number' : field.name === 'contact_number' ? 'Contact Number' : field.label} value={getResidentField(field, resident, data)} field={field} />)}
       </dl>
@@ -103,7 +103,7 @@ function PatientInformation({ type, resident, data }) {
     ['PhilHealth number', resident?.philhealth_id_no],
     ['Occupation', resident?.occupation],
   ];
-  return <HealthRecordDocumentSection title="Patient Information">
+  return <HealthRecordDocumentSection title="Resident Information">
     <dl className="health-record-document-grid">
       {patientFields.map(([label, value]) => <HealthRecordDocumentField key={label} label={label} value={value} field={{ name: label }} />)}
     </dl>

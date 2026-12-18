@@ -22,7 +22,10 @@ test('renders saved nutrition measurements, record metadata, and assessment hist
       ]
     }
   });
-  render(<MemoryRouter initialEntries={['/nutrition/records/operation/12']}>
+  render(<MemoryRouter initialEntries={[{
+    pathname: '/nutrition/records/operation/12',
+    state: { from: '/nutrition?type=Adult+BMI&page=2' },
+  }]}>
     <Routes><Route path="/nutrition/records/:type/:id" element={<NutritionRecordDetailPage />} /></Routes>
   </MemoryRouter>);
 
@@ -31,5 +34,6 @@ test('renders saved nutrition measurements, record metadata, and assessment hist
   expect(screen.getAllByText('Needs attention').length).toBeGreaterThan(0);
   expect(screen.getByText('Assessment History')).toBeInTheDocument();
   expect(screen.getAllByText('BHW User').length).toBeGreaterThan(0);
+  expect(screen.getByRole('link', { name: 'Back to Health Records' })).toHaveAttribute('href', '/nutrition?type=Adult+BMI&page=2');
   expect(getNutritionRecord).toHaveBeenCalledWith('operation', '12');
 });

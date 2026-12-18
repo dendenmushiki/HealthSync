@@ -110,11 +110,10 @@ const buildFilters = (query = {}, alias = 'al') => {
   }
   if (targetUserId && /^\d+$/.test(String(targetUserId))) {
     clauses.push(`(
-      COALESCE(${alias}.target_id, CASE WHEN UPPER(${alias}.action) = 'LOGIN_FAILED'
-        THEN CAST(${alias}.user_id AS CHAR) ELSE CAST(${alias}.record_id AS CHAR) END) = ?
+      target.user_id = ?
       OR COALESCE(${alias}.actor_id, CASE WHEN UPPER(${alias}.action) = 'LOGIN_FAILED' THEN NULL ELSE ${alias}.user_id END) = ?
     )`);
-    params.push(String(targetUserId), Number(targetUserId));
+    params.push(Number(targetUserId), Number(targetUserId));
   }
   if (from) {
     clauses.push(`${alias}.created_at >= ?`);
@@ -240,7 +239,7 @@ const listAuditLogs = async (req, res) => {
       pool.query(`SELECT
         SUM(CASE WHEN COALESCE(al.result, CASE WHEN al.status = 'FAILED' OR UPPER(al.action) = 'LOGIN_FAILED' THEN 'failure' ELSE 'success' END) = 'success' THEN 1 ELSE 0 END) AS success,
         SUM(CASE WHEN COALESCE(al.result, CASE WHEN al.status = 'FAILED' OR UPPER(al.action) = 'LOGIN_FAILED' THEN 'failure' ELSE 'success' END) = 'failure' THEN 1 ELSE 0 END) AS failure
-        FROM audit_logs al WHERE ${where}`, params),
+        ${auditJoins} WHERE ${where}`, params),
     ]);
     const total = Number(countRows[0]?.total || 0);
     const safePage = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
