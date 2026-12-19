@@ -443,7 +443,7 @@ const ResidentProfilePanel = ({ resident, onClose }) => {
         >
           <span className="resident-full-record-label">
             <FileText size={16} aria-hidden="true" />
-            <span>View Full Record</span>
+            <span>View Resident Profile</span>
           </span>
           <ChevronRight className="resident-full-record-chevron" size={17} aria-hidden="true" />
         </button>

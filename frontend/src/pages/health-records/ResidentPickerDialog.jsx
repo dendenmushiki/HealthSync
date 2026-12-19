@@ -66,7 +66,13 @@ function PickerHeader({ typeInfo, onClose }) {
       <span className="resident-picker-eyebrow">NEW {typeInfo.fullLabel.toUpperCase()}</span>
       <h2 id="resident-picker-title">Choose a resident</h2>
       <p id="resident-picker-description">
-        {typeInfo.key === 'maternal' ? 'Select a female resident for this record.' : 'Select who this record is for.'}
+        {typeInfo.key === 'maternal'
+          ? 'Select a female resident for this record.'
+          : typeInfo.key === 'child'
+            ? 'Select a child aged 0–59 months for this record.'
+            : typeInfo.key === 'immunization'
+              ? 'Select a resident aged 0–23 months for this record.'
+            : 'Select who this record is for.'}
       </p>
     </div>
     <button type="button" className="resident-picker-close" aria-label="Close" onClick={onClose}>
@@ -123,13 +129,14 @@ function PickerSkeleton({ count = 6 }) {
   </div>;
 }
 
-function PickerEmptyState({ searching, femaleOnly, onClear }) {
-  const residentLabel = femaleOnly ? 'female resident' : 'resident';
+function PickerEmptyState({ searching, femaleOnly, childOnly, immunizationOnly, onClear }) {
+  const residentLabel = femaleOnly ? 'female resident' : childOnly ? 'child aged 0–59 months' : immunizationOnly ? 'resident aged 0–23 months' : 'resident';
+  const residentsLabel = femaleOnly ? 'female residents' : childOnly ? 'children aged 0–59 months' : immunizationOnly ? 'residents aged 0–23 months' : 'residents';
   return <div className="resident-picker-empty">
     <span className="resident-picker-empty-icon">
       {searching ? <Search size={22} strokeWidth={1.8} aria-hidden="true" /> : <Users size={22} strokeWidth={1.8} aria-hidden="true" />}
     </span>
-    <h3>{searching ? `No ${residentLabel}s found` : `No ${residentLabel}s registered yet`}</h3>
+    <h3>{searching ? `No ${residentsLabel} found` : `No ${residentsLabel} registered yet`}</h3>
     <p>{searching ? 'Try a different name or clear the search.' : `Register a ${residentLabel} before creating this record.`}</p>
     {searching
       ? <button type="button" className="resident-picker-ghost-button" onClick={onClear}>Clear search</button>
@@ -207,6 +214,8 @@ function ResidentPickerDialog({ typeInfo, onClose, onSelect }) {
   const requestRef = useRef(null);
   const selectionTimerRef = useRef(null);
   const femaleOnly = typeInfo.key === 'maternal';
+  const childOnly = typeInfo.key === 'child';
+  const immunizationOnly = typeInfo.key === 'immunization';
   const searchValue = query.trim();
   const hasMore = page < totalPages;
   const activeDescendant = activeIndex >= 0 ? `resident-picker-option-${activeIndex}` : '';
@@ -246,6 +255,8 @@ function ResidentPickerDialog({ typeInfo, onClose, onSelect }) {
           sort: 'name',
           order: 'asc',
           ...(femaleOnly ? { sex: 'female' } : {}),
+          ...(childOnly ? { min_age_months: 0, max_age_months: 59 } : {}),
+          ...(immunizationOnly ? { min_age_months: 0, max_age_months: 23 } : {}),
         }, { signal: controller.signal });
         if (controller.signal.aborted) return;
         if (!response?.success || !Array.isArray(response.data?.items)) {
@@ -273,7 +284,7 @@ function ResidentPickerDialog({ typeInfo, onClose, onSelect }) {
       controller.abort();
       if (requestRef.current === controller) requestRef.current = null;
     };
-  }, [femaleOnly, retry, searchValue]);
+  }, [childOnly, femaleOnly, immunizationOnly, retry, searchValue]);
 
   useEffect(() => {
     if (activeIndex >= 0) optionRefs.current[activeIndex]?.scrollIntoView?.({ block: 'nearest' });
@@ -295,6 +306,8 @@ function ResidentPickerDialog({ typeInfo, onClose, onSelect }) {
         sort: 'name',
         order: 'asc',
         ...(femaleOnly ? { sex: 'female' } : {}),
+        ...(childOnly ? { min_age_months: 0, max_age_months: 59 } : {}),
+        ...(immunizationOnly ? { min_age_months: 0, max_age_months: 23 } : {}),
       }, { signal: controller.signal });
       if (controller.signal.aborted) return;
       if (!response?.success || !Array.isArray(response.data?.items)) {
@@ -316,7 +329,7 @@ function ResidentPickerDialog({ typeInfo, onClose, onSelect }) {
       if (!controller.signal.aborted) setLoadingMore(false);
       if (requestRef.current === controller) requestRef.current = null;
     }
-  }, [femaleOnly, hasMore, loading, loadingMore, page, searchValue, selectingId]);
+  }, [childOnly, femaleOnly, hasMore, immunizationOnly, loading, loadingMore, page, searchValue, selectingId]);
 
   const chooseResident = (resident) => {
     if (selectingId) return;
@@ -410,7 +423,7 @@ function ResidentPickerDialog({ typeInfo, onClose, onSelect }) {
                 <button type="button" className="resident-picker-ghost-button" onClick={() => setRetry((current) => current + 1)}>Retry</button>
               </div>
               : shouldShowEmpty
-                ? <PickerEmptyState searching={Boolean(searchValue)} femaleOnly={femaleOnly} onClear={() => { setQuery(''); inputRef.current?.focus(); }} />
+                ? <PickerEmptyState searching={Boolean(searchValue)} femaleOnly={femaleOnly} childOnly={childOnly} immunizationOnly={immunizationOnly} onClear={() => { setQuery(''); inputRef.current?.focus(); }} />
                 : <div className="resident-picker-results">
                   <ul id="resident-picker-options" className="resident-picker-list" role="listbox" aria-label="Residents">
                     {residents.map((resident, index) => <ResidentOption

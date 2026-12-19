@@ -155,6 +155,57 @@ test('opens Settings offline using the signed-in profile without a load alert', 
   expect(api.get).not.toHaveBeenCalledWith('/admin-settings/account');
 });
 
+test('saves theme changes locally offline and synchronizes them when connectivity returns', async () => {
+  Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+  render(
+    <MemoryRouter initialEntries={['/admin-settings?tab=appearance']}>
+      <AuthContext.Provider value={{ user, updateUser: jest.fn(), logout: jest.fn(), unlockOfflineAccess: jest.fn() }}>
+        <AdminSettingsPage />
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+
+  fireEvent.click(await screen.findByRole('radio', { name: /Dark/ }));
+
+  expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+  expect(JSON.parse(window.localStorage.getItem('hs_preferences')).theme).toBe('dark');
+  expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+  expect(api.put).not.toHaveBeenCalledWith('/admin-settings/preferences', expect.anything());
+
+  Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+  fireEvent(window, new Event('online'));
+
+  await waitFor(() => {
+    expect(api.put).toHaveBeenCalledWith('/admin-settings/preferences', {
+      preferences: expect.objectContaining({ theme: 'dark' }),
+    });
+  });
+  await waitFor(() => expect(window.localStorage.getItem('hs_pending_theme_sync_7')).toBeNull());
+});
+
+test('saves theme changes to the account immediately while online', async () => {
+  api.put.mockImplementation((path, body) => Promise.resolve({
+    data: { success: true, data: body.preferences },
+  }));
+  render(
+    <MemoryRouter initialEntries={['/admin-settings?tab=appearance']}>
+      <AuthContext.Provider value={{ user, updateUser: jest.fn(), logout: jest.fn(), unlockOfflineAccess: jest.fn() }}>
+        <AdminSettingsPage />
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+
+  fireEvent.click(await screen.findByRole('radio', { name: /Dark/ }));
+
+  await waitFor(() => {
+    expect(api.put).toHaveBeenCalledWith('/admin-settings/preferences', {
+      preferences: expect.objectContaining({ theme: 'dark' }),
+    });
+  });
+  expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+  expect(JSON.parse(window.localStorage.getItem('hs_preferences')).theme).toBe('dark');
+});
+
 test('keeps Settings available when the server is unreachable', async () => {
   api.get.mockImplementation((path) => {
     if (path === '/admin-settings/account') {

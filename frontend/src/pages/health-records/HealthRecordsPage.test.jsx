@@ -166,6 +166,10 @@ test('resident picker debounces server search and loads the next page', async ()
   await userEvent.click(screen.getByRole('menuitem', { name: 'Child Record' }));
   const search = await screen.findByRole('searchbox', { name: 'Search residents by name, ID, or household' });
   expect(await screen.findByRole('option', { name: 'Choose Lee, Sam' })).toBeInTheDocument();
+  expect(getResidents.mock.calls[0][0]).toEqual(expect.objectContaining({
+    min_age_months: 0,
+    max_age_months: 59,
+  }));
 
   const initialSignal = getResidents.mock.calls[0][1].signal;
   const callsBeforeSearch = getResidents.mock.calls.length;
@@ -180,7 +184,7 @@ test('resident picker debounces server search and loads the next page', async ()
     expect(getResidents.mock.calls.some(([params]) => params.search === '52')).toBe(true);
   });
   expect(getResidents.mock.calls.find(([params]) => params.search === '52')[0]).toEqual(
-    expect.objectContaining({ search: '52', page: 1, pageSize: 10 }),
+    expect.objectContaining({ search: '52', page: 1, pageSize: 10, min_age_months: 0, max_age_months: 59 }),
   );
 
   fireEvent.change(search, { target: { value: '' } });
@@ -193,9 +197,30 @@ test('resident picker debounces server search and loads the next page', async ()
   });
   expect(await screen.findByRole('option', { name: 'Choose Park, Taylor' })).toBeInTheDocument();
   expect(getResidents).toHaveBeenCalledWith(
-    expect.objectContaining({ page: 2, pageSize: 10 }),
+    expect.objectContaining({ page: 2, pageSize: 10, min_age_months: 0, max_age_months: 59 }),
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
+});
+
+test('immunization resident picker only searches residents aged 0–23 months', async () => {
+  listAllHealthRecords.mockResolvedValue(success());
+  getResidents.mockResolvedValue({
+    success: true,
+    data: { items: [], total: 0, page: 1, pageSize: 10, pagination: { totalPages: 0 } },
+  });
+  render(<MemoryRouter><HealthRecordsPage /></MemoryRouter>);
+
+  await userEvent.click(screen.getAllByRole('button', { name: 'New record' })[0]);
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Immunization Record' }));
+
+  expect(await screen.findByText('Select a resident aged 0–23 months for this record.')).toBeInTheDocument();
+  await waitFor(() => {
+    expect(getResidents).toHaveBeenCalledWith(
+      expect.objectContaining({ min_age_months: 0, max_age_months: 23, page: 1 }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+  expect(await screen.findByText('No residents aged 0–23 months registered yet')).toBeInTheDocument();
 });
 
 test('renders only the mobile card list when the phone breakpoint matches', async () => {

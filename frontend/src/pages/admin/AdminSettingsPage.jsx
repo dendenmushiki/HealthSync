@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
 import { DEFAULT_PREFERENCES, persistPreferences, useTheme } from '../../context/ThemeContext';
@@ -60,6 +60,16 @@ const SECTIONS = [
   { id: 'notifications', label: 'Notifications', Icon: Bell },
   { id: 'privacy', label: 'Data & Privacy', Icon: LockKeyhole },
 ];
+const getPendingThemeSyncKey = (userId) => `hs_pending_theme_sync_${userId}`;
+const readPendingThemeSync = (userId) => {
+  if (userId === undefined || userId === null) return null;
+  try {
+    const pending = JSON.parse(localStorage.getItem(getPendingThemeSyncKey(userId)) || 'null');
+    return ['light', 'dark', 'system'].includes(pending?.theme) ? pending.theme : null;
+  } catch {
+    return null;
+  }
+};
 
 const normalizeAdministratorRole = (role) => {
   const normalized = String(role || '').trim().toLowerCase().replace(/[-_\s]+/g, '_');
@@ -340,7 +350,7 @@ const AdminSettingsPage = () => {
     || profile.username.trim() !== savedProfile.username
     || profile.contact_number.trim() !== savedProfile.contact_number
     || profile.email.trim().toLowerCase() !== savedProfile.email.trim().toLowerCase();
-  const appearanceChanged = preferences.theme !== savedPreferences.theme || preferences.textSize !== savedPreferences.textSize;
+  const appearanceChanged = preferences.textSize !== savedPreferences.textSize;
   const notificationsChanged = !isSame(preferences.notifications, savedPreferences.notifications);
   const preferencesChanged = !isSame(preferences, savedPreferences);
   const securityChanged = Boolean(
@@ -372,10 +382,40 @@ const AdminSettingsPage = () => {
   }), [passwords.next]);
   const passwordScore = Object.values(passwordRequirements).filter(Boolean).length;
   const passwordStrength = !passwords.next ? '' : passwordScore <= 2 ? 'Weak' : passwordScore <= 3 ? 'Fair' : passwordScore <= 4 ? 'Good' : 'Strong';
-  const showToast = (content, type = 'success') => {
+  const showToast = useCallback((content, type = 'success') => {
     setToastType(type);
     setToast(content);
-  };
+  }, []);
+  const syncThemePreference = useCallback(async (nextPreferences) => {
+    if (!user?.user_id || navigator.onLine === false) return false;
+    try {
+      const response = await api.put('/admin-settings/preferences', { preferences: nextPreferences });
+      if (!response.data?.success || !response.data.data) {
+        throw new Error(response.data?.message || 'Unable to save theme preference.');
+      }
+      const saved = {
+        ...DEFAULT_PREFERENCES,
+        ...nextPreferences,
+        ...response.data.data,
+        notifications: {
+          ...DEFAULT_PREFERENCES.notifications,
+          ...nextPreferences.notifications,
+          ...response.data.data.notifications,
+        },
+      };
+      persistPreferences(saved);
+      localStorage.removeItem(getPendingThemeSyncKey(user.user_id));
+      setPreferences(saved);
+      setSavedPreferences(saved);
+      window.dispatchEvent(new CustomEvent('healthsync:preferences-updated', { detail: saved }));
+      showToast('Theme saved.');
+      return true;
+    } catch (syncError) {
+      console.error('Unable to synchronize theme preference.', syncError);
+      showToast('Theme is saved on this device and will sync to your account when online.', 'error');
+      return false;
+    }
+  }, [showToast, user?.user_id]);
   const requireOnlineForAction = (setActionError = setError) => {
     if (typeof navigator === 'undefined' || navigator.onLine !== false) return true;
     setActionError(CONNECTION_REQUIRED_MESSAGE);
@@ -394,9 +434,11 @@ const AdminSettingsPage = () => {
         const response = await api.get('/admin-settings/account');
         if (!response.data?.success) throw new Error(response.data?.message || 'Unable to load account settings.');
         if (!active) return;
+        const pendingTheme = readPendingThemeSync(user?.user_id);
         const nextPreferences = {
           ...DEFAULT_PREFERENCES,
           ...response.data.data.preferences,
+          ...(pendingTheme ? { theme: pendingTheme } : {}),
           notifications: { ...DEFAULT_PREFERENCES.notifications, ...response.data.data.preferences?.notifications },
         };
         setPreferences(nextPreferences);
@@ -413,6 +455,9 @@ const AdminSettingsPage = () => {
         persistPreferences(nextPreferences);
         setLoginHistory(response.data.data.loginHistory || []);
         setAccountSettingsLoaded(true);
+        if (pendingTheme && navigator.onLine !== false) {
+          await syncThemePreference(nextPreferences);
+        }
       } catch (loadError) {
         console.error('Unable to load account settings.', loadError);
         if (active && !isNetworkUnavailable(loadError)) setLoadError(loadError);
@@ -429,7 +474,7 @@ const AdminSettingsPage = () => {
       window.removeEventListener('online', retryWhenOnline);
       window.removeEventListener('healthsync:connectivity-online', retryWhenOnline);
     };
-  }, [loadAttempt]);
+  }, [loadAttempt, syncThemePreference, user?.user_id]);
 
   useEffect(() => {
     applyPreferences(preferences);
@@ -605,6 +650,22 @@ const AdminSettingsPage = () => {
 
   const updatePreference = (key, value) => {
     setPreferences((current) => ({ ...current, [key]: value }));
+  };
+
+  const updateThemePreference = (theme) => {
+    if (!['light', 'dark', 'system'].includes(theme) || theme === preferences.theme) return;
+    const nextPreferences = { ...preferences, theme };
+    setPreferences(nextPreferences);
+    setSavedPreferences((current) => ({ ...current, theme }));
+    persistPreferences(nextPreferences);
+    if (user?.user_id) {
+      localStorage.setItem(getPendingThemeSyncKey(user.user_id), JSON.stringify({ theme }));
+      if (navigator.onLine === false) {
+        showToast('Theme saved on this device. It will sync to your account when online.');
+        return;
+      }
+      syncThemePreference(nextPreferences);
+    }
   };
 
   const updateNotification = (key, value) => {
@@ -1331,7 +1392,7 @@ const AdminSettingsPage = () => {
                         { id: 'dark', label: 'Dark', Icon: Moon },
                         { id: 'system', label: 'System', Icon: Monitor },
                       ].map(({ id: theme, label, Icon }) => (
-                        <button key={theme} type="button" role="radio" aria-checked={preferences.theme === theme} className={`hs-settings-theme-option${preferences.theme === theme ? ' is-selected' : ''}`} onClick={() => updatePreference('theme', theme)}>
+                        <button key={theme} type="button" role="radio" aria-checked={preferences.theme === theme} className={`hs-settings-theme-option${preferences.theme === theme ? ' is-selected' : ''}`} onClick={() => updateThemePreference(theme)}>
                           <span className="hs-settings-theme-option-heading"><Icon size={18} aria-hidden="true" /><strong>{label}</strong>{preferences.theme === theme && <Check size={17} aria-label="Selected" />}</span>
                           <span className={`hs-settings-theme-preview hs-settings-theme-preview--${theme}`} aria-hidden="true"><i /><i /><i /></span>
                           {theme === 'system' && <small>Follows your device</small>}
