@@ -11,6 +11,7 @@ const { ensureUserStatusColumn, normalizeRoleLabel } = require('./userController
 const { ensureUserPhotoColumn } = require('./adminSettingsController');
 const { ensureAccountSecuritySchema, readPreferences } = require('../services/accountSecurityService');
 const { ensureUserManagementSchema } = require('../services/userManagementService');
+const { getRequestOfflineDeviceMetadata } = require('../services/offlineDeviceMetadata');
 const {
     ensureOfflineSecuritySchema,
     isDevicePinEnrolled,
@@ -186,6 +187,7 @@ const login = async (req, res) => {
             publicKey: req.body.device_public_key,
             challenge: req.body.device_challenge,
             signature: req.body.device_proof,
+            metadata: getRequestOfflineDeviceMetadata(req),
         });
         if (!device.ok) {
             const messages = {

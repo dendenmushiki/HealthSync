@@ -10,6 +10,7 @@ jest.mock('./services/api/apiClient', () => ({
   __esModule: true,
   default: {
     get: jest.fn(),
+    post: jest.fn(),
   },
 }));
 
@@ -125,6 +126,68 @@ test('renders the HealthSync login screen by default', () => {
   render(<App />);
   expect(screen.getAllByAltText(/HealthSync logo/i).length).toBeGreaterThan(0);
   expect(screen.getAllByText(/Welcome back/i).length).toBeGreaterThan(0);
+});
+
+test('shows pending device requests in admin notifications and supports approval', async () => {
+  localStorage.clear();
+  const pendingRequest = {
+      user_id: 7,
+      username: 'mina',
+      full_name: 'Mina Santos',
+      device_id: 'device-requested',
+      device_brand: 'Samsung',
+      device_name: 'SM-S921B',
+      platform: 'Android',
+      browser: 'Chrome 131',
+      ip_address: '192.0.2.15',
+      last_seen_at: new Date().toISOString(),
+    };
+  let pendingRequestListed = false;
+  api.get.mockImplementation((path) => {
+    if (path !== '/users/pending-offline-device-requests') return Promise.resolve({ data: { success: true, data: [] } });
+    if (!pendingRequestListed) {
+      pendingRequestListed = true;
+      return Promise.resolve({ data: { success: true, data: [pendingRequest] } });
+    }
+    return Promise.resolve({ data: { success: true, data: [] } });
+  });
+  api.post.mockResolvedValue({ data: { success: true, message: 'Device approved.' } });
+
+  render(
+    <AuthContext.Provider value={{
+      user: { user_id: 1, role: 'admin', username: 'admin' },
+      loading: false,
+      offlineVaultReady: true,
+      offlineVaultNeedsUnlock: false,
+      offlineVaultMigrationRequired: false,
+      offlineVaultError: null,
+      sessionCleanupError: null,
+      updateUser: jest.fn(),
+      unlockOfflineAccess: jest.fn(),
+      logout: jest.fn(),
+      lockOfflineAccess: jest.fn(),
+      lockForAccountSwitch: jest.fn(),
+    }}>
+      <MemoryRouter initialEntries={['/not-authorized']}>
+        <AppContent />
+      </MemoryRouter>
+    </AuthContext.Provider>
+  );
+
+  const notificationsButton = await screen.findByRole('button', { name: /Notifications, 1 unread/ });
+  fireEvent.click(notificationsButton);
+  expect(await screen.findByText('New device needs approval')).toBeInTheDocument();
+  expect(screen.getByText('Mina Santos (@mina)')).toBeInTheDocument();
+  expect(screen.getByText('IP 192.0.2.15')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith(
+    '/users/7/offline-devices/device-requested/approve'
+  ));
+  expect(await screen.findByText('You’re all caught up.')).toBeInTheDocument();
+  api.get.mockReset();
+  api.post.mockReset();
+  localStorage.clear();
 });
 
 test('does not render a PIN screen while auth state is unresolved', () => {

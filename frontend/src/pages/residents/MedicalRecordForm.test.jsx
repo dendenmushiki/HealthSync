@@ -88,6 +88,7 @@ test('legacy clinical records open in the current form and save back to the lega
   </MemoryRouter>);
 
   expect(await screen.findByDisplayValue('Three days of cough.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'New record' })).not.toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Legacy record information' })).not.toBeInTheDocument();
   expect(screen.queryByText('Keep this legacy note.')).not.toBeInTheDocument();
   expect(screen.getByDisplayValue('Penicillin')).toBeInTheDocument();
@@ -275,6 +276,25 @@ test.each([
   expect(screen.getByRole('button', { name: 'Save record' })).toBeInTheDocument();
 });
 
+test.each(['child', 'immunization'])('%s record does not show a new-record button while editing', async (recordType) => {
+  listResidentMedicalRecords.mockResolvedValue({
+    success: true,
+    data: [{ id: 12, resident_id: 8, record_data: {} }]
+  });
+  render(<MemoryRouter initialEntries={[`/residents/8/medical-records/${recordType}?recordId=12`]}>
+    <MedicalRecordForm recordType={recordType} resident={{
+      resident_id: 8,
+      first_name: 'Mika',
+      last_name: 'Reyes',
+      birthdate: '2020-06-12',
+      sex: 'female'
+    }} />
+  </MemoryRouter>);
+
+  expect(await screen.findByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'New record' })).not.toBeInTheDocument();
+});
+
 test('legacy child records open in the current form and retain legacy-only history', async () => {
   getChildHealthRecord.mockResolvedValue({
     success: true,
@@ -300,6 +320,7 @@ test('legacy child records open in the current form and retain legacy-only histo
   </MemoryRouter>);
 
   expect(await screen.findByDisplayValue('Normal delivery')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'New record' })).not.toBeInTheDocument();
   expect(screen.getByDisplayValue('72')).toBeInTheDocument();
   expect(screen.getByText('BCG complete')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('A: Assessment'), { target: { value: 'Stable' } });

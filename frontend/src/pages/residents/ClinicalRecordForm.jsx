@@ -435,27 +435,6 @@ const ClinicalRecordForm = ({ resident }) => {
     return () => { active = false; };
   }, [isLegacyClinical, legacyRetry, loadRecord, requestedRecordId, resident.resident_id]);
 
-  const resetToNew = () => {
-    const reset = () => {
-      setForm(defaultForm);
-      baselineRef.current = snapshot(defaultForm);
-      setEditingId(null);
-      setLegacyRecord(null);
-      setViewingRecord(false);
-      if (searchParams.has('recordId') || searchParams.has('sourceTable')) {
-        const next = new URLSearchParams(searchParams);
-        next.delete('recordId');
-        next.delete('sourceTable');
-        setSearchParams(next, { replace: true });
-      }
-      setFieldErrors({});
-      setTouched({});
-      setMessage('');
-      setError('');
-    };
-    requestLeave(reset);
-  };
-
   const clearDraft = () => {
     try {
       window.localStorage.removeItem(draftKey);
@@ -759,7 +738,6 @@ const ClinicalRecordForm = ({ resident }) => {
         <strong>{formatResidentName(resident) || 'Resident name not provided'}</strong>
         <span>{age === null ? 'Age not provided' : `${age} ${age === 1 ? 'year' : 'years'}`} · {resident.sex ? `${String(resident.sex).charAt(0).toUpperCase()}${String(resident.sex).slice(1).toLowerCase()}` : 'Gender not provided'}</span>
       </div>
-      {editingId && <button type="button" className="clinical-primary-button" onClick={resetToNew} disabled={saving}><Icon name="plus" />New record</button>}
       <span className="clinical-patient-chip">Resident ID · {resident.resident_id ?? 'Not provided'}</span>
     </section>
 

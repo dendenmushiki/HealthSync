@@ -47,6 +47,17 @@ const ensureOfflineSecuritySchema = async () => {
       if (!devicePinVersionColumns.length) {
         await pool.query('ALTER TABLE offline_devices ADD COLUMN pin_version INT NOT NULL DEFAULT 0');
       }
+      const deviceMetadataColumns = [
+        ['ip_address', 'VARCHAR(45) NULL'],
+        ['device_brand', 'VARCHAR(64) NULL'],
+        ['device_name', 'VARCHAR(128) NULL'],
+        ['browser', 'VARCHAR(128) NULL'],
+        ['platform', 'VARCHAR(64) NULL'],
+      ];
+      for (const [name, definition] of deviceMetadataColumns) {
+        const [columns] = await pool.query('SHOW COLUMNS FROM offline_devices LIKE ?', [name]);
+        if (!columns.length) await pool.query(`ALTER TABLE offline_devices ADD COLUMN \`${name}\` ${definition}`);
+      }
     })().catch((error) => {
       schemaPromise = null;
       throw error;
@@ -80,7 +91,24 @@ const verifyDeviceSignature = (publicKey, message, signature) => {
   }
 };
 
-const registerOrCheckDevice = async ({ userId, deviceId, publicKey, challenge, signature }) => {
+const updateDeviceConnection = (connection, userId, deviceId, metadata = {}) => (
+  connection.query(
+    `UPDATE offline_devices SET last_seen_at = UTC_TIMESTAMP(), ip_address = ?,
+      device_brand = ?, device_name = ?, browser = ?, platform = ?
+     WHERE user_id = ? AND device_id = ?`,
+    [
+      metadata.ipAddress || null,
+      metadata.deviceBrand || null,
+      metadata.deviceName || null,
+      metadata.browser || null,
+      metadata.platform || null,
+      userId,
+      deviceId,
+    ]
+  )
+);
+
+const registerOrCheckDevice = async ({ userId, deviceId, publicKey, challenge, signature, metadata }) => {
   await ensureOfflineSecuritySchema();
   if (!isValidDeviceId(deviceId) || typeof publicKey !== 'string' || publicKey.length > 2048 ||
       typeof challenge !== 'string' || challenge.length < 24 || challenge.length > 128 ||
@@ -112,11 +140,16 @@ const registerOrCheckDevice = async ({ userId, deviceId, publicKey, challenge, s
         await connection.rollback();
         return { ok: false, code: 'DEVICE_MISMATCH' };
       }
+      if (device.status === 'PENDING') {
+        await updateDeviceConnection(connection, userId, deviceId, metadata);
+        await connection.commit();
+        return { ok: false, code: 'DEVICE_ENROLLMENT_REQUIRED', deviceId };
+      }
       if (device.status !== 'ACTIVE') {
         await connection.rollback();
         return { ok: false, code: device.status === 'REVOKED' ? 'DEVICE_REVOKED' : 'DEVICE_ENROLLMENT_REQUIRED' };
       }
-      await connection.query('UPDATE offline_devices SET last_seen_at = UTC_TIMESTAMP() WHERE user_id = ? AND device_id = ?', [userId, deviceId]);
+      await updateDeviceConnection(connection, userId, deviceId, metadata);
       await connection.commit();
       const hasAccountPin = Boolean(device.offline_pin_hash);
       return {
@@ -135,8 +168,20 @@ const registerOrCheckDevice = async ({ userId, deviceId, publicKey, challenge, s
     const [devices] = await connection.query('SELECT device_id FROM offline_devices WHERE user_id = ? LIMIT 1', [userId]);
     const status = devices.length ? 'PENDING' : 'ACTIVE';
     await connection.query(
-      'INSERT INTO offline_devices (device_id, user_id, public_key, status, last_seen_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())',
-      [deviceId, userId, publicKey, status]
+      `INSERT INTO offline_devices
+        (device_id, user_id, public_key, status, last_seen_at, ip_address, device_brand, device_name, browser, platform)
+       VALUES (?, ?, ?, ?, UTC_TIMESTAMP(), ?, ?, ?, ?, ?)`,
+      [
+        deviceId,
+        userId,
+        publicKey,
+        status,
+        metadata?.ipAddress || null,
+        metadata?.deviceBrand || null,
+        metadata?.deviceName || null,
+        metadata?.browser || null,
+        metadata?.platform || null,
+      ]
     );
     await connection.commit();
     return {
@@ -164,7 +209,7 @@ const verifyDeviceProof = async ({ userId, deviceId, message, signature }) => {
   return devices.length > 0 && verifyDeviceSignature(devices[0].public_key, message, signature);
 };
 
-const checkDeviceAuthorization = async ({ userId, deviceId, message, signature }) => {
+const checkDeviceAuthorization = async ({ userId, deviceId, message, signature, metadata }) => {
   await ensureOfflineSecuritySchema();
   if (!/^\d+$/.test(String(userId ?? '')) || !isValidDeviceId(deviceId) || typeof message !== 'string' || message.length < 24 ||
       message.length > 128 || typeof signature !== 'string' || signature.length > 256) {
@@ -185,10 +230,7 @@ const checkDeviceAuthorization = async ({ userId, deviceId, message, signature }
     return { ok: false, code: 'ACCOUNT_DEACTIVATED' };
   }
   if (rows[0].status !== 'ACTIVE') return { ok: false, code: 'DEVICE_REVOKED' };
-  await pool.query(
-    'UPDATE offline_devices SET last_seen_at = UTC_TIMESTAMP() WHERE user_id = ? AND device_id = ?',
-    [userId, deviceId]
-  );
+  await updateDeviceConnection(pool, userId, deviceId, metadata);
   return {
     ok: true,
     pinEnrolled: isDevicePinEnrolled({
@@ -204,8 +246,26 @@ const checkDeviceAuthorization = async ({ userId, deviceId, message, signature }
 const listUserDevices = async (userId) => {
   await ensureOfflineSecuritySchema();
   const [rows] = await pool.query(
-    'SELECT device_id, status, created_at, last_seen_at, revoked_at FROM offline_devices WHERE user_id = ? ORDER BY created_at DESC',
+    `SELECT device_id, status, created_at,
+        DATE_FORMAT(last_seen_at, '%Y-%m-%dT%H:%i:%sZ') AS last_seen_at,
+        revoked_at, ip_address, device_brand, device_name, browser, platform
+     FROM offline_devices WHERE user_id = ? ORDER BY created_at DESC`,
     [userId]
+  );
+  return rows;
+};
+
+const listPendingDeviceRequests = async () => {
+  await ensureOfflineSecuritySchema();
+  const [rows] = await pool.query(
+    `SELECT d.user_id, d.device_id, d.ip_address, d.device_brand, d.device_name,
+        d.browser, d.platform,
+        DATE_FORMAT(d.last_seen_at, '%Y-%m-%dT%H:%i:%sZ') AS last_seen_at,
+        u.full_name, u.username
+     FROM offline_devices d
+     JOIN users u ON u.user_id = d.user_id
+     WHERE d.status = 'PENDING' AND u.is_active = 1
+     ORDER BY d.last_seen_at DESC, d.created_at DESC`
   );
   return rows;
 };
@@ -215,6 +275,26 @@ const revokeUserDevice = async ({ userId, deviceId, revokedBy = userId }) => {
   const [result] = await pool.query(
     "UPDATE offline_devices SET status = 'REVOKED', revoked_at = UTC_TIMESTAMP(), revoked_by = ? WHERE user_id = ? AND device_id = ? AND status <> 'REVOKED'",
     [revokedBy, userId, deviceId]
+  );
+  return result.affectedRows > 0;
+};
+
+const declineUserDevice = async ({ userId, deviceId, declinedBy }) => {
+  await ensureOfflineSecuritySchema();
+  const [result] = await pool.query(
+    `UPDATE offline_devices SET status = 'REVOKED', revoked_at = UTC_TIMESTAMP(), revoked_by = ?
+     WHERE user_id = ? AND device_id = ? AND status = 'PENDING'`,
+    [declinedBy, userId, deviceId]
+  );
+  return result.affectedRows > 0;
+};
+
+const restoreUserDevice = async ({ userId, deviceId }) => {
+  await ensureOfflineSecuritySchema();
+  const [result] = await pool.query(
+    `UPDATE offline_devices SET status = 'ACTIVE', revoked_at = NULL, revoked_by = NULL
+     WHERE user_id = ? AND device_id = ? AND status = 'REVOKED'`,
+    [userId, deviceId]
   );
   return result.affectedRows > 0;
 };
@@ -237,6 +317,9 @@ module.exports = {
   verifyDeviceSignature,
   checkDeviceAuthorization,
   listUserDevices,
+  listPendingDeviceRequests,
   revokeUserDevice,
+  declineUserDevice,
+  restoreUserDevice,
   approveUserDevice,
 };

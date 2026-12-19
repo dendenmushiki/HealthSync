@@ -12,7 +12,6 @@ import {
   ExternalLink,
   HeartPulse,
   Loader2,
-  Plus,
   Save,
   Stethoscope,
   UserRound,
@@ -450,28 +449,6 @@ const MaternalRecordForm = ({ resident }) => {
     toastTimer.current = window.setTimeout(() => setToast(''), 2600);
   };
 
-  const startNewRecord = () => {
-    if (dirty) {
-      setDiscardAction('new');
-      return;
-    }
-    performStartNewRecord();
-  };
-
-  const performStartNewRecord = () => {
-    initialRequestedRecordId.current = '';
-    setForm(defaults);
-    setBaseline(defaults);
-    setSelectedRecord(null);
-    setViewingRecord(false);
-    setFieldErrors({});
-    setRecordError('');
-    setSubmitError('');
-    setMessage('');
-    edcManuallyEdited.current = false;
-    updateQuery('');
-  };
-
   const handleNow = (name) => {
     setField(name, name === 'visit_date' ? getLocalDate() : getLocalTime());
   };
@@ -564,12 +541,7 @@ const MaternalRecordForm = ({ resident }) => {
   };
 
   const confirmDiscard = () => {
-    const action = discardAction;
     setDiscardAction('');
-    if (action === 'new') {
-      performStartNewRecord();
-      return;
-    }
     navigate(`/residents/${residentId}`);
   };
 
@@ -685,7 +657,6 @@ const MaternalRecordForm = ({ resident }) => {
             <strong>{residentName || <em className="maternal-not-provided">Not provided</em>}</strong>
             <span>{ageGender || 'Not provided'}</span>
           </div>
-          {selectedRecord && <button className="maternal-primary-button maternal-new-record" type="button" onClick={startNewRecord}><Plus size={17} strokeWidth={2} aria-hidden="true" />New record</button>}
           <span className="maternal-resident-id">Resident ID · {resident?.resident_id || 'Not provided'}</span>
         </section>
 

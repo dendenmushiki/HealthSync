@@ -52,7 +52,7 @@ const SeniorCitizenDocumentPage = () => {
       <div className="health-record-document-toolbar-actions">
         <Link to="/senior-citizens"><ArrowLeft size={16} aria-hidden="true" />Back to Senior Registry</Link>
         <Link className="health-record-document-edit" to={`/senior-citizens/${record.senior_id}/edit`}>Edit Record</Link>
-        <button type="button" onClick={() => window.print()}><Printer size={15} aria-hidden="true" />Print / Save PDF</button>
+        <button type="button" onClick={() => window.print()}><Printer size={15} aria-hidden="true" />Print</button>
       </div>
     </div>
     <HealthRecordDocument

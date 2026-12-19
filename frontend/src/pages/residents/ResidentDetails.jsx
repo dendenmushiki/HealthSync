@@ -13,7 +13,6 @@ import {
   MoreHorizontal,
   Pencil,
   Printer,
-  Plus,
   Stethoscope,
   TriangleAlert,
   UserRound,
@@ -57,7 +56,6 @@ const ICONS = {
   chevron: ChevronRight,
   edit: Pencil,
   printer: Printer,
-  plus: Plus,
 };
 
 const Icon = ({ name, className = '', size = 18 }) => {
@@ -502,7 +500,6 @@ const ResidentDetails = () => {
       {activeTab === 'records' && <section id="resident-panel-records" role="tabpanel" aria-labelledby="resident-tab-records" className="resident-detail-info-card resident-records-panel">
         <div className="resident-panel-heading">
           <div><h2>Health Records</h2><p>Saved clinical, child, maternal, and immunization records for this resident.</p></div>
-          <Link className="resident-primary-button" to={`/residents/${id}/medical-records/clinical`}><Icon name="plus" />New clinical record</Link>
         </div>
         {healthRecordsError ? <div className="resident-history-error" role="alert"><p>{healthRecordsError}</p><button className="resident-secondary-button" type="button" onClick={() => setHealthRecordsRetry((retry) => retry + 1)}>Retry</button></div>
           : healthRecordsLoading || healthRecords === null ? <div className="resident-history-loading" role="status" aria-busy="true">Loading health records...</div>

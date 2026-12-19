@@ -19,6 +19,7 @@ const {
 const {
   adminManageDevice,
   adminResetUserPin,
+  getPendingOfflineDeviceRequests,
   getUserDevices,
 } = require('../controllers/offlineSecurityController');
 
@@ -39,6 +40,7 @@ const resetOfflinePinLimiter = rateLimit({
 });
 
 router.get('/', authenticateToken, authorizeRole(['admin']), listUsers);
+router.get('/pending-offline-device-requests', authenticateToken, authorizeRole(['admin']), getPendingOfflineDeviceRequests);
 router.get('/check-username', authenticateToken, authorizeRole(['admin']), checkUsername);
 router.post('/', authenticateToken, authorizeRole(['admin']), createUser);
 router.post('/:id/reset-password', authenticateToken, authorizeRole(['admin']), resetPasswordLimiter, resetUserPassword);

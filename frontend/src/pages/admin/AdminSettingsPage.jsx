@@ -1358,7 +1358,7 @@ const AdminSettingsPage = () => {
                       <div className="hs-settings-pin-field">
                         <fieldset className="hs-settings-pin-group">
                           <legend>{pinAction === 'promote' ? 'Current device PIN' : pinAction === 'enroll-device' ? 'Shared account PIN' : 'New account PIN'}</legend>
-                          <PinDigitInput ref={pinInputRef} onChange={(pin) => setPinForm((current) => ({ ...current, pin }))} showStrengthHint />
+                          <PinDigitInput ref={pinInputRef} onChange={(pin) => setPinForm((current) => ({ ...current, pin }))} showStrengthHint showVisibilityToggle />
                         </fieldset>
                       </div>
                       <div className="hs-settings-pin-field">
@@ -1369,6 +1369,7 @@ const AdminSettingsPage = () => {
                             invalid={Boolean(pinForm.confirm && pinForm.pin !== pinForm.confirm)}
                             describedBy={pinForm.confirm && pinForm.pin !== pinForm.confirm ? 'settings-pin-mismatch' : undefined}
                             autoFocus={false}
+                            showVisibilityToggle
                             onChange={(pin) => setPinForm((current) => ({ ...current, confirm: pin }))}
                           />
                         </fieldset>

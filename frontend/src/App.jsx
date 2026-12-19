@@ -26,6 +26,8 @@ import SyncStatus from './pages/SyncStatus';
 import ReportsPage from './pages/reports/ReportsPage';
 import { getProfilePhotoUrl } from './utils/profilePhoto';
 import { getRoleLabel } from './utils/roleLabels';
+import { formatRelativeTime } from './utils/dateUtils';
+import api from './services/api/apiClient';
 import {
   Accessibility,
   Activity,
@@ -367,6 +369,10 @@ function AppShellContent() {
   const [syncPopoverOpen, setSyncPopoverOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [pendingDeviceRequests, setPendingDeviceRequests] = useState([]);
+  const [deviceRequestsError, setDeviceRequestsError] = useState('');
+  const [deviceRequestAction, setDeviceRequestAction] = useState('');
+  const deviceRequestsFetchInFlight = useRef(false);
   const [notificationPreferences, setNotificationPreferences] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('hs_preferences') || '{}').notifications || {};
@@ -380,9 +386,49 @@ function AppShellContent() {
   const accountMenuButtonRef = useRef(null);
   const pageShellRef = useRef(null);
   const isAdmin = user?.role === 'admin';
+  const unreadNotificationCount = notifications.filter((item) => !item.read).length;
+  const notificationCount = unreadNotificationCount + pendingDeviceRequests.length;
   const isOfficial = user?.role === 'official' || user?.role === 'barangay_official';
   const closeNavigation = useCallback(() => setNavigationOpen(false), []);
   const syncHeaderState = useSyncStatus();
+  const loadPendingDeviceRequests = useCallback(async () => {
+    if (!isAdmin || !navigator.onLine || deviceRequestsFetchInFlight.current) return;
+    deviceRequestsFetchInFlight.current = true;
+    try {
+      const response = await api.get('/users/pending-offline-device-requests');
+      if (!response.data?.success || !Array.isArray(response.data.data)) {
+        throw new Error(response.data?.message || 'Unable to load pending device requests.');
+      }
+      setPendingDeviceRequests(response.data.data);
+      setDeviceRequestsError('');
+    } catch (error) {
+      console.error('Unable to load pending device requests.', error);
+      setDeviceRequestsError(error.response?.data?.message || error.message || 'Unable to load pending device requests.');
+    } finally {
+      deviceRequestsFetchInFlight.current = false;
+    }
+  }, [isAdmin]);
+
+  const handleDeviceRequestAction = async (request, action) => {
+    const requestKey = `${request.user_id}:${request.device_id}`;
+    setDeviceRequestAction(requestKey);
+    setDeviceRequestsError('');
+    try {
+      const response = await api.post(
+        `/users/${encodeURIComponent(request.user_id)}/offline-devices/${encodeURIComponent(request.device_id)}/${action}`
+      );
+      if (!response.data?.success) throw new Error(response.data?.message || `Unable to ${action} this device.`);
+      setPendingDeviceRequests((current) => current.filter((item) => (
+        String(item.user_id) !== String(request.user_id) || item.device_id !== request.device_id
+      )));
+      await loadPendingDeviceRequests();
+    } catch (error) {
+      console.error(`Unable to ${action} pending device request.`, error);
+      setDeviceRequestsError(error.response?.data?.message || error.message || `Unable to ${action} this device.`);
+    } finally {
+      setDeviceRequestAction('');
+    }
+  };
   const syncConnectivity = syncHeaderState.connectivity || {
     state: syncHeaderState.online ? 'online' : 'offline',
     lastChecked: null,
@@ -479,6 +525,21 @@ function AppShellContent() {
       ? current
       : [{ id: 'offline-current', category: 'offlineSyncAlerts', title: 'You are offline', description: 'Changes will synchronize when a connection is available.', createdAt: new Date().toISOString(), read: false }, ...current].slice(0, 20));
   }, [notificationPreferences.offlineSyncAlerts, user?.user_id]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setPendingDeviceRequests([]);
+      setDeviceRequestsError('');
+      return undefined;
+    }
+    loadPendingDeviceRequests();
+    const intervalId = window.setInterval(loadPendingDeviceRequests, 15000);
+    window.addEventListener('online', loadPendingDeviceRequests);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('online', loadPendingDeviceRequests);
+    };
+  }, [isAdmin, loadPendingDeviceRequests]);
 
   useEffect(() => {
     setNavigationOpen(false);
@@ -637,13 +698,37 @@ function AppShellContent() {
               </div>}
             </div>}
             {user && <div className="healthsync-notification-wrap">
-              <button type="button" className="healthsync-notification-button" aria-label={`Notifications${notifications.some((item) => !item.read) ? `, ${notifications.filter((item) => !item.read).length} unread` : ''}`} aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen((open) => !open); if (!notificationsOpen) setNotifications((items) => items.map((item) => ({ ...item, read: true }))); }}>
+              <button type="button" className="healthsync-notification-button" aria-label={`Notifications${notificationCount ? `, ${notificationCount} unread` : ''}`} aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen((open) => !open); if (!notificationsOpen) setNotifications((items) => items.map((item) => ({ ...item, read: true }))); }}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
-                {notifications.some((item) => !item.read) && <span className="healthsync-notification-count">{notifications.filter((item) => !item.read).length}</span>}
+                {notificationCount > 0 && <span className="healthsync-notification-count">{notificationCount}</span>}
               </button>
               {notificationsOpen && <div className="healthsync-notification-panel" role="dialog" aria-label="Notifications">
                 <div className="healthsync-notification-heading"><strong>Notifications</strong><button type="button" onClick={() => setNotificationsOpen(false)} aria-label="Close notifications">×</button></div>
-                {notifications.length ? <ul>{notifications.map((item) => <li key={item.id}><strong>{item.title}</strong><span>{item.description}</span><small>{new Date(item.createdAt).toLocaleString()}</small></li>)}</ul> : <p className="healthsync-notification-empty">You’re all caught up.</p>}
+                {deviceRequestsError && <p className="healthsync-device-request-error" role="alert">{deviceRequestsError}</p>}
+                {pendingDeviceRequests.length > 0 && <ul aria-label="Pending device approvals">
+                  {pendingDeviceRequests.map((request) => {
+                    const requestKey = `${request.user_id}:${request.device_id}`;
+                    const deviceDetails = [
+                      request.device_brand,
+                      request.device_name,
+                      request.platform,
+                      request.browser,
+                    ].filter(Boolean).join(' · ');
+                    return <li className="healthsync-device-request" key={requestKey}>
+                      <strong>New device needs approval</strong>
+                      <span>{request.full_name || request.username || 'HealthSync user'}{request.username ? ` (@${request.username})` : ''}</span>
+                      <span>{deviceDetails || 'Device details unavailable'}</span>
+                      <span>IP {request.ip_address || 'unavailable'}</span>
+                      <small>Requested {formatRelativeTime(request.last_seen_at) || 'time unavailable'}</small>
+                      <div className="healthsync-device-request-actions">
+                        <button type="button" disabled={Boolean(deviceRequestAction)} onClick={() => handleDeviceRequestAction(request, 'approve')}>Approve</button>
+                        <button type="button" className="is-decline" disabled={Boolean(deviceRequestAction)} onClick={() => handleDeviceRequestAction(request, 'decline')}>Decline</button>
+                      </div>
+                    </li>;
+                  })}
+                </ul>}
+                {notifications.length > 0 && <ul>{notifications.map((item) => <li key={item.id}><strong>{item.title}</strong><span>{item.description}</span><small>{new Date(item.createdAt).toLocaleString()}</small></li>)}</ul>}
+                {!pendingDeviceRequests.length && !notifications.length && !deviceRequestsError && <p className="healthsync-notification-empty">You’re all caught up.</p>}
               </div>}
             </div>}
             {user ? <>

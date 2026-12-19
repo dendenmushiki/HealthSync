@@ -1,12 +1,16 @@
 const bcrypt = require('bcrypt');
 const pool = require('../config/database');
 const { writeAudit } = require('../services/auditService');
+const { getRequestOfflineDeviceMetadata } = require('../services/offlineDeviceMetadata');
 const {
   approveUserDevice,
   checkDeviceAuthorization,
+  declineUserDevice,
   ensureOfflineSecuritySchema,
+  listPendingDeviceRequests,
   listUserDevices,
   revokeUserDevice,
+  restoreUserDevice,
 } = require('../services/offlineSecurityService');
 
 const isPin = (pin) => typeof pin === 'string' && /^\d{6}$/.test(pin);
@@ -57,6 +61,7 @@ const checkDeviceStatus = async (req, res) => {
       deviceId: req.body?.device_id,
       message: req.body?.challenge,
       signature: req.body?.signature,
+      metadata: getRequestOfflineDeviceMetadata(req),
     });
     if (!result.ok) {
       const message = result.code === 'ACCOUNT_DEACTIVATED'
@@ -440,18 +445,34 @@ const verifyCurrentPassword = async (req, res) => {
 const getDevices = async (req, res) => {
   try {
     const devices = await listUserDevices(req.user.user_id);
-    return res.json({ success: true, data: devices.map(({ device_id, status, created_at, last_seen_at, revoked_at }) => ({
+    return res.json({ success: true, data: devices.map(({ device_id, status, created_at, last_seen_at, revoked_at, ip_address, device_brand, device_name, browser, platform }) => ({
       device_id,
       status,
       created_at,
       last_seen_at,
       revoked_at,
+      ip_address,
+      device_brand,
+      device_name,
+      browser,
+      platform,
       current: device_id === req.user.device_id,
     })) });
   } catch (error) {
     const logger = require('../services/logger');
     logger.error('getOfflineDevices error', error);
     return res.status(500).json({ success: false, message: 'Unable to load authorized devices.' });
+  }
+};
+
+const getPendingOfflineDeviceRequests = async (req, res) => {
+  try {
+    const requests = await listPendingDeviceRequests();
+    return res.json({ success: true, data: requests });
+  } catch (error) {
+    const logger = require('../services/logger');
+    logger.error('getPendingOfflineDeviceRequests error', error);
+    return res.status(500).json({ success: false, message: 'Unable to load pending device requests.' });
   }
 };
 
@@ -490,18 +511,32 @@ const revokeOwnDevice = async (req, res) => {
 const adminManageDevice = async (req, res) => {
   try {
     const action = req.params.action;
-    if (!['approve', 'revoke'].includes(action)) {
+    if (!['approve', 'decline', 'revoke', 'restore'].includes(action)) {
       return res.status(400).json({ success: false, message: 'Unsupported device action.' });
     }
-    const changed = action === 'approve'
-      ? await approveUserDevice({ userId: req.params.userId, deviceId: req.params.deviceId })
-      : await revokeUserDevice({
+    const actionOptions = {
+      approve: () => approveUserDevice({ userId: req.params.userId, deviceId: req.params.deviceId }),
+      decline: () => declineUserDevice({
+        userId: req.params.userId,
+        deviceId: req.params.deviceId,
+        declinedBy: req.user.user_id,
+      }),
+      revoke: () => revokeUserDevice({
         userId: req.params.userId,
         deviceId: req.params.deviceId,
         revokedBy: req.user.user_id,
-      });
+      }),
+      restore: () => restoreUserDevice({ userId: req.params.userId, deviceId: req.params.deviceId }),
+    };
+    const changed = await actionOptions[action]();
     if (!changed) return res.status(404).json({ success: false, message: 'Device was not found or is already in that state.' });
-    return res.json({ success: true, message: action === 'approve' ? 'Device approved.' : 'Device revoked.' });
+    const messages = {
+      approve: 'Device approved.',
+      decline: 'Device request declined.',
+      revoke: 'Device revoked.',
+      restore: 'Device authorization restored.',
+    };
+    return res.json({ success: true, message: messages[action] });
   } catch (error) {
     const logger = require('../services/logger');
     logger.error('adminManageDevice error', error);
@@ -603,6 +638,7 @@ module.exports = {
   verifyCurrentPassword,
   getDevices,
   getUserDevices,
+  getPendingOfflineDeviceRequests,
   revokeOwnDevice,
   adminManageDevice,
   adminResetUserPin,

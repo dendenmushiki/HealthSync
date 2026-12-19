@@ -379,6 +379,9 @@ test('asks for the account password only after PIN confirmation and account PIN 
   const confirmationGroup = screen.getByRole('group', { name: 'Confirm new account PIN' });
   const pinInput = within(pinGroup).getByLabelText('PIN digit 1 of 6');
   const confirmationInput = within(confirmationGroup).getByLabelText('PIN digit 1 of 6');
+  expect(screen.getAllByRole('button', { name: 'Show PIN' })).toHaveLength(2);
+  fireEvent.click(within(pinGroup).getByRole('button', { name: 'Show PIN' }));
+  expect(pinInput).toHaveAttribute('type', 'text');
   expect(screen.queryByLabelText('Current account password')).not.toBeInTheDocument();
 
   fireEvent.paste(pinInput, { clipboardData: { getData: () => '012345' } });

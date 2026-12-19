@@ -7136,6 +7136,13 @@ html[data-theme='dark'] .residents-error-banner { background: #3a2229; color: #f
 .healthsync-notification-panel li strong { font-size: .82rem; }
 .healthsync-notification-panel li span, .healthsync-notification-panel li small, .healthsync-notification-empty { color: var(--hs-muted); font-size: .75rem; }
 .healthsync-notification-empty { margin: 0; padding: 1.25rem; text-align: center; }
+.healthsync-device-request { background: color-mix(in srgb, var(--hs-text) 3%, var(--hs-surface)); }
+.healthsync-device-request-actions { display: flex; gap: .45rem; margin-top: .35rem; }
+.healthsync-device-request-actions button { min-height: 2rem; padding: .25rem .65rem; border: 1px solid var(--hs-border); border-radius: 7px; background: var(--hs-surface); color: var(--hs-text); font: inherit; font-size: .75rem; font-weight: 650; cursor: pointer; }
+.healthsync-device-request-actions button:first-child { border-color: #0f9f95; background: #0f9f95; color: #fff; }
+.healthsync-device-request-actions button.is-decline { color: #b42318; }
+.healthsync-device-request-actions button:disabled { cursor: wait; opacity: .6; }
+.healthsync-device-request-error { margin: 0; padding: .65rem 1rem; color: #b42318; font-size: .75rem; }
 
 html[data-theme='dark'] .login-page-shell {
   background: #111a24;

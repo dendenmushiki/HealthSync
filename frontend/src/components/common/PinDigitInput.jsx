@@ -16,7 +16,7 @@ const PinDigitInput = forwardRef(function PinDigitInput({
   invalid = false,
   describedBy,
   showStrengthHint = false,
-  showVisibilityToggle = true,
+  showVisibilityToggle = false,
   label,
   labelId,
   autoFocus = true,
@@ -147,8 +147,8 @@ const PinDigitInput = forwardRef(function PinDigitInput({
 
   return (
     <div className={`hs-pin-entry ${invalid ? 'has-error' : ''}`} role="group" aria-labelledby={labelId}>
-      {label && <div className="hs-pin-label-row">
-        <span id={labelId || undefined}>{label}</span>
+      {(label || showVisibilityToggle) && <div className="hs-pin-label-row">
+        {label && <span id={labelId || undefined}>{label}</span>}
         {showVisibilityToggle && <button
           className="hs-pin-visibility"
           type="button"

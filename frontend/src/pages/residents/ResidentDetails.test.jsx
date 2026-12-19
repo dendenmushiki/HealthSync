@@ -136,6 +136,7 @@ test('shows all of the resident health records and links to the existing detail 
 
   fireEvent.click(await screen.findByRole('tab', { name: 'Health Records' }));
   expect(screen.getByTestId('location')).toHaveTextContent('?tab=records');
+  expect(screen.queryByRole('link', { name: 'New clinical record' })).not.toBeInTheDocument();
   expect(await screen.findByText('Follow-up consultation')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'View Clinical Record' })).toHaveAttribute(
     'href',

@@ -105,6 +105,36 @@ test('keeps security device data cached when switching between detail tabs', asy
   expect(api.get.mock.calls.filter(([path]) => path === '/users/7')).toHaveLength(1);
 });
 
+test('shows device metadata and can restore a revoked device authorization', async () => {
+  const device = {
+    device_id: 'device-revoked',
+    status: 'REVOKED',
+    created_at: '2026-12-19T08:00:00Z',
+    last_seen_at: '2026-12-19T09:00:00Z',
+    device_brand: 'Samsung',
+    device_name: 'SM-S921B',
+    platform: 'Android',
+    browser: 'Chrome 131',
+    ip_address: '192.0.2.15',
+  };
+  const defaultGet = api.get.getMockImplementation();
+  api.get.mockImplementation((path, ...args) => path === '/users/7/offline-devices'
+    ? Promise.resolve({ data: { success: true, data: [device] } })
+    : defaultGet(path, ...args));
+  api.post.mockResolvedValue({ data: { success: true, message: 'Device authorization restored.' } });
+
+  renderUsersPage();
+  fireEvent.click(await screen.findByRole('row', { name: /Open Sample User/ }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Security' }));
+
+  expect(await screen.findByText(/Samsung · SM-S921B · Android · Chrome 131 · IP 192\.0\.2\.15/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+  const confirmation = await screen.findByRole('dialog', { name: 'Restore offline device?' });
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Restore device' }));
+
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/users/7/offline-devices/device-revoked/restore'));
+});
+
 test('asks before leaving a role edit with unsaved changes and offers no identity fields', async () => {
   renderUsersPage();
   fireEvent.click(await screen.findByRole('row', { name: /Open Sample User/ }));

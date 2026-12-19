@@ -172,7 +172,7 @@ const HealthRecordDetailPage = () => {
         {previousRecord && <Link aria-label="Previous record" to={pathForRelatedRecord(previousRecord)} state={{ from: location.state?.from }}><ArrowLeft size={16} aria-hidden="true" />Previous</Link>}
         {nextRecord && <Link aria-label="Next record" to={pathForRelatedRecord(nextRecord)} state={{ from: location.state?.from }}>Next<ArrowRight size={16} aria-hidden="true" /></Link>}
         <Link className="health-record-document-edit" to={editHref}><Pencil size={15} aria-hidden="true" />Edit Record</Link>
-        <button type="button" onClick={() => window.print()}><Printer size={15} aria-hidden="true" />Print / Save PDF</button>
+        <button type="button" onClick={() => window.print()}><Printer size={15} aria-hidden="true" />Print</button>
       </div>
     </div>
 

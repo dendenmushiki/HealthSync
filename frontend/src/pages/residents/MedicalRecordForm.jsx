@@ -241,30 +241,6 @@ const MedicalRecordForm = ({ recordType, resident }) => {
   }, [isLegacyChild, refresh]);
 
   const setField = (name, value) => setForm((current) => ({ ...current, [name]: value }));
-  const resetForm = useCallback(() => {
-    setForm(defaultForm);
-    baselineRef.current = JSON.stringify(defaultForm);
-    setEditingId(null);
-    setLegacyRecord(null);
-    if (requestedRecordId || searchParams.has('sourceTable')) {
-      const next = new URLSearchParams(searchParams);
-      next.delete('recordId');
-      next.delete('sourceTable');
-      setSearchParams(next, { replace: true });
-    }
-    setError('');
-    setMessage('');
-  }, [defaultForm, requestedRecordId, searchParams, setSearchParams]);
-
-  const requestReset = useCallback(() => {
-    if (dirty) {
-      setPendingAction(() => resetForm);
-      setShowDiscardDialog(true);
-    } else {
-      resetForm();
-    }
-  }, [dirty, resetForm]);
-
   const requestDiscard = useCallback(() => {
     const leaveForm = () => navigate(`/residents/${resident.resident_id}`);
     if (dirty) {
@@ -429,7 +405,6 @@ const MedicalRecordForm = ({ recordType, resident }) => {
     <div className="clinical-patient-banner">
       <div className="clinical-patient-avatar">{resident.profile_photo ? <img src={getProfilePhotoUrl(resident.profile_photo)} alt="" /> : <span>{`${resident.first_name?.charAt(0) || ''}${resident.last_name?.charAt(0) || ''}`.toUpperCase()}</span>}</div>
       <div className="clinical-patient-identification"><strong>{formatResidentName(resident)}</strong><span>{patientAge === null ? 'Age unknown' : `${patientAge} ${patientAge === 1 ? 'year' : 'years'}`} · {patientGender}</span></div>
-      {editingId && <button type="button" className="clinical-primary-button" onClick={requestReset} disabled={saving}><Plus size={17} strokeWidth={1.9} aria-hidden="true" />New record</button>}
       <span className="clinical-patient-chip">Resident ID · {resident.resident_id}</span>
     </div>
 

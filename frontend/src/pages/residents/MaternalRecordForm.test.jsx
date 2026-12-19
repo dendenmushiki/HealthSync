@@ -80,6 +80,19 @@ test('shows profile gender with a capitalized label and renders AOG as a text fi
   expect(screen.getByLabelText('Age of gestation (AOG)')).toHaveAttribute('type', 'text');
 });
 
+test('does not show a new-record button when viewing an existing maternal record', async () => {
+  listResidentMedicalRecords.mockResolvedValue({
+    success: true,
+    data: [{ id: 12, resident_id: 7, record_data: {} }]
+  });
+  render(<MemoryRouter initialEntries={['/residents/7/medical-records/maternal?recordId=12']}>
+    <MaternalRecordForm resident={resident} />
+  </MemoryRouter>);
+
+  expect(await screen.findByRole('heading', { name: 'Resident demographics' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'New record' })).not.toBeInTheDocument();
+});
+
 test('discard returns to resident details after confirmation', async () => {
   listResidentMedicalRecords.mockResolvedValue({ success: true, data: [] });
   render(<MemoryRouter initialEntries={['/residents/7/medical-records/maternal']}>

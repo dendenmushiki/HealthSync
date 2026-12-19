@@ -574,6 +574,7 @@ const UserManagementPage = () => {
 
   const openUserDrawer = (id, event, edit = false) => {
     if (event?.currentTarget) triggerRef.current = event.currentTarget;
+    offlineDevicesCacheRef.current.delete(String(id));
     setActionError('');
     setDetailTab('profile');
     setDetail(null);
@@ -697,7 +698,13 @@ const UserManagementPage = () => {
       const devices = refreshed.data.data || [];
       setOfflineDevices(devices);
       offlineDevicesCacheRef.current.set(String(detail.user_id), devices);
-      setToast(response.data.message || (action === 'approve' ? 'Device approved.' : 'Device revoked.'));
+      const defaultMessage = {
+        approve: 'Device approved.',
+        decline: 'Device request declined.',
+        revoke: 'Device revoked.',
+        restore: 'Device authorization restored.',
+      }[action] || 'Device authorization updated.';
+      setToast(response.data.message || defaultMessage);
       return true;
     } catch (error) {
       console.error('Unable to update device authorization.', error);
@@ -1089,10 +1096,16 @@ const UserManagementPage = () => {
                         {' · '}
                         {device.last_seen_at ? `Last connected ${formatRelativeTime(device.last_seen_at)}` : `Added ${formatDateTime(device.created_at)}`}
                         {device.device_id === currentUser?.device_id && ' · Current device'}
+                        <small className="users-offline-device-details">
+                          {[device.device_brand, device.device_name, device.platform, device.browser, device.ip_address ? `IP ${device.ip_address}` : '']
+                            .filter(Boolean).join(' · ') || 'Device details unavailable'}
+                        </small>
                       </span>
                       <span>
                         {device.status === 'PENDING' && <button type="button" className="users-button users-button-outline" disabled={saving} onClick={() => setDeviceConfirm({ device, action: 'approve' })}>Approve</button>}
+                        {device.status === 'PENDING' && <button type="button" className="users-button users-button-danger-outline" disabled={saving} onClick={() => setDeviceConfirm({ device, action: 'decline' })}>Decline</button>}
                         {device.status === 'ACTIVE' && device.device_id !== currentUser?.device_id && <button type="button" className="users-button users-button-danger-outline" disabled={saving} onClick={() => setDeviceConfirm({ device, action: 'revoke' })}>Revoke</button>}
+                        {device.status === 'REVOKED' && <button type="button" className="users-button users-button-outline" disabled={saving} onClick={() => setDeviceConfirm({ device, action: 'restore' })}>Restore</button>}
                       </span>
                     </li>
                   ))}
@@ -1249,23 +1262,27 @@ const UserManagementPage = () => {
       </AccessibleModal>}
 
       {deviceConfirm && <AccessibleModal
-        title={deviceConfirm.action === 'approve' ? 'Approve offline device?' : 'Revoke offline device?'}
+        title={deviceConfirm.action === 'approve' ? 'Approve offline device?' : deviceConfirm.action === 'decline' ? 'Decline device request?' : deviceConfirm.action === 'restore' ? 'Restore offline device?' : 'Revoke offline device?'}
         onClose={() => { if (!saving) setDeviceConfirm(null); }}>
         <div className="users-modal-body">
           <p>{deviceConfirm.action === 'approve'
             ? 'Allow this device to use the account’s offline access when it is disconnected?'
-            : 'This device will lose offline access the next time it reconnects.'}</p>
+            : deviceConfirm.action === 'restore'
+              ? 'Restore this device’s authorization so it can access the account again?'
+              : deviceConfirm.action === 'decline'
+                ? 'Decline this new device request? It will not be able to access the account.'
+                : 'This device will lose access the next time it reconnects.'}</p>
           {offlineDevicesError && <StatusBanner error={offlineDevicesError} compact />}
         </div>
         <div className="users-modal-actions">
           <button type="button" className="users-button users-button-outline" disabled={saving} onClick={() => setDeviceConfirm(null)}>Cancel</button>
-          <button type="button" className={deviceConfirm.action === 'revoke' ? 'users-button users-button-danger' : 'users-button users-button-primary'}
+          <button type="button" className={['revoke', 'decline'].includes(deviceConfirm.action) ? 'users-button users-button-danger' : 'users-button users-button-primary'}
             disabled={saving}
             onClick={async () => {
               const succeeded = await handleOfflineDeviceAction(deviceConfirm.device, deviceConfirm.action);
               if (succeeded) setDeviceConfirm(null);
             }}>
-            {saving ? <><span className="users-spinner" aria-hidden="true" /> Working…</> : deviceConfirm.action === 'approve' ? 'Approve device' : 'Revoke device'}
+            {saving ? <><span className="users-spinner" aria-hidden="true" /> Working…</> : deviceConfirm.action === 'approve' ? 'Approve device' : deviceConfirm.action === 'decline' ? 'Decline request' : deviceConfirm.action === 'restore' ? 'Restore device' : 'Revoke device'}
           </button>
         </div>
       </AccessibleModal>}
