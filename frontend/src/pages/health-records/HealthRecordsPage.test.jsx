@@ -50,6 +50,10 @@ test('lists all record types and links to canonical details routes', async () =>
   expect(screen.getAllByText('Immunization').length).toBeGreaterThan(0);
   expect(screen.getAllByRole('link', { name: /Reyes, Mia/ })[0]).toHaveAttribute('href', '/health-records/clinical/patient_clinical_records-3');
   expect(screen.getAllByRole('link', { name: /View Reyes, Mia/ })[0]).toHaveAttribute('href', '/health-records/clinical/patient_clinical_records-3');
+  expect(screen.getAllByRole('link', { name: 'Edit Rivera, Ana' })[0]).toHaveAttribute(
+    'href',
+    '/residents/10/medical-records/maternal?recordId=5',
+  );
   expect(screen.getAllByText('46 yrs · Gender: Female').length).toBeGreaterThan(0);
   expect(document.querySelector('img[src="http://localhost:5000/api/uploads/mia.png"]')).toBeInTheDocument();
 });

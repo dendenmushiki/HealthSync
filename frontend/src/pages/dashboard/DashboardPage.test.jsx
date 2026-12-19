@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import DashboardPage from './DashboardPage';
 import { AuthContext } from '../../context/AuthContext';
 import api from '../../services/api/apiClient';
@@ -56,10 +56,18 @@ function renderDashboard(onInitialLoad) {
   return render(
     <MemoryRouter>
       <AuthContext.Provider value={{ user: { user_id: 7, role: 'bhw', first_name: 'Test' } }}>
-        <DashboardPage onInitialLoad={onInitialLoad} />
+        <>
+          <DashboardPage onInitialLoad={onInitialLoad} />
+          <CurrentPath />
+        </>
       </AuthContext.Provider>
     </MemoryRouter>
   );
+}
+
+function CurrentPath() {
+  const location = useLocation();
+  return <output data-testid="current-path">{`${location.pathname}${location.search}`}</output>;
 }
 
 beforeEach(() => {
@@ -213,6 +221,13 @@ test('renders the redesigned dashboard panels with summary data from the server'
   expect(within(screen.getByRole('table')).getByText('Maria Santos')).toBeInTheDocument();
   expect(screen.getByText('Nutrition cases need follow-up')).toBeInTheDocument();
   expect(screen.getByText('Clinical record')).toBeInTheDocument();
+  const activityLink = screen.getByRole('link', { name: /Clinical record Maria Santos/ });
+  expect(activityLink).toHaveAttribute(
+    'href',
+    '/health-records/clinical/health_records-1',
+  );
+  fireEvent.click(activityLink);
+  expect(screen.getByTestId('current-path')).toHaveTextContent('/health-records/clinical/health_records-1');
 });
 
 test('refreshes recent activity from the live endpoint when the dashboard regains focus', async () => {
@@ -242,7 +257,31 @@ test('refreshes recent activity from the live endpoint when the dashboard regain
 
   expect(await screen.findByText('New maternal record')).toBeInTheDocument();
   expect(screen.getByText('Current Resident')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /New maternal record Current Resident/ })).toHaveAttribute(
+    'href',
+    '/health-records/maternal/maternal_records-19',
+  );
   expect(activityRequests).toBeGreaterThanOrEqual(2);
+});
+
+test('opens a nutrition activity on its saved record detail page', async () => {
+  const activity = {
+    id: 'operation_timbang-42',
+    residentId: 19,
+    residentName: 'Current Resident',
+    type: 'operation_timbang',
+    label: 'Operation Timbang',
+    date: '2026-11-22',
+    createdAt: '2026-11-22T08:30:00.000Z',
+  };
+  mockDashboardApi({ data: { success: true, data: { ...summary, recentActivity: [activity] } } }, [activity]);
+
+  renderDashboard();
+
+  const link = await screen.findByRole('link', { name: /Operation Timbang Current Resident/ });
+  expect(link).toHaveAttribute('href', '/nutrition/records/operation/42');
+  fireEvent.click(link);
+  expect(screen.getByTestId('current-path')).toHaveTextContent('/nutrition/records/operation/42');
 });
 
 test('uses the newest resident list instead of stale summary rows', async () => {

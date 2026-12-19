@@ -49,6 +49,38 @@ const nutritionStatusGroups = [
   { key: 'obese', label: 'Obese' },
   { key: 'other', label: 'Other' },
 ];
+const activityHealthRecordSources = {
+  clinical: 'health_records',
+  clinical_form: 'patient_clinical_records',
+  child_health: 'child_health_records',
+  child: 'child_records',
+  maternal: 'maternal_records',
+  immunization: 'immunization_records',
+};
+const activityNutritionTypes = {
+  operation_timbang: 'operation',
+  adolescent_bmi: 'adolescent',
+  adult_bmi: 'adult',
+};
+
+function getActivityRecordPath(item) {
+  const recordId = String(item.id || '').match(/-(\d+)$/)?.[1];
+  if (!recordId) return `/residents/${item.residentId}/medical-records`;
+
+  const nutritionType = activityNutritionTypes[item.type];
+  if (nutritionType) return `/nutrition/records/${nutritionType}/${recordId}`;
+
+  const sourceTable = activityHealthRecordSources[item.type];
+  const recordType = ['clinical', 'clinical_form'].includes(item.type)
+    ? 'clinical'
+    : ['child', 'child_health'].includes(item.type)
+      ? 'child'
+      : item.type;
+  if (sourceTable) {
+    return `/health-records/${recordType}/${encodeURIComponent(`${sourceTable}-${recordId}`)}`;
+  }
+  return `/residents/${item.residentId}/medical-records`;
+}
 
 const toCount = (value) => {
   if (value === null || value === undefined || value === '') return null;
@@ -532,7 +564,7 @@ function RecentActivity({ items = [], isBhw }) {
         return (
           <li key={item.id}>
             {isBhw && item.residentId
-              ? <Link to={`/residents/${item.residentId}/medical-records`}>{activity}</Link>
+              ? <Link to={getActivityRecordPath(item)}>{activity}</Link>
               : <div className="dashboard-activity-row">{activity}</div>}
           </li>
         );

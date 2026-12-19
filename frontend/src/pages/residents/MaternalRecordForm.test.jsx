@@ -80,7 +80,7 @@ test('shows profile gender with a capitalized label and renders AOG as a text fi
   expect(screen.getByLabelText('Age of gestation (AOG)')).toHaveAttribute('type', 'text');
 });
 
-test('does not show a new-record button when viewing an existing maternal record', async () => {
+test('opens an existing maternal record ready to edit without an extra edit button', async () => {
   listResidentMedicalRecords.mockResolvedValue({
     success: true,
     data: [{ id: 12, resident_id: 7, record_data: {} }]
@@ -89,8 +89,11 @@ test('does not show a new-record button when viewing an existing maternal record
     <MaternalRecordForm resident={resident} />
   </MemoryRouter>);
 
-  expect(await screen.findByRole('heading', { name: 'Resident demographics' })).toBeInTheDocument();
+  expect(await screen.findByLabelText('Last menstrual period (LMP)')).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'New record' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Edit this record' })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Last menstrual period (LMP)'), { target: { value: '2024-01-15' } });
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
 });
 
 test('discard returns to resident details after confirmation', async () => {

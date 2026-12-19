@@ -295,7 +295,6 @@ const MaternalRecordForm = ({ resident }) => {
   const [recordLoading, setRecordLoading] = useState(Boolean(requestedRecordId));
   const [recordError, setRecordError] = useState('');
   const [selectedRecord, setSelectedRecord] = useState(null);
-  const [viewingRecord, setViewingRecord] = useState(false);
   const [form, setForm] = useState(defaults);
   const [baseline, setBaseline] = useState(defaults);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -328,7 +327,7 @@ const MaternalRecordForm = ({ resident }) => {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  const hydrateRecord = useCallback((record, mode = 'view') => {
+  const hydrateRecord = useCallback((record) => {
     const savedData = normalizeRecordData(record);
     const nextForm = { ...defaults, ...savedData };
     for (const fieldName of profileFieldNames) nextForm[fieldName] = defaults[fieldName];
@@ -338,7 +337,6 @@ const MaternalRecordForm = ({ resident }) => {
     setForm(nextForm);
     setBaseline(nextForm);
     setSelectedRecord(record);
-    setViewingRecord(mode === 'view');
     setFieldErrors({});
     setSubmitError('');
     setRecordError('');
@@ -358,7 +356,7 @@ const MaternalRecordForm = ({ resident }) => {
       }
       if (initialId) {
         const record = response.data.find((item) => String(item.id) === String(initialId));
-        if (record) hydrateRecord(record, 'view');
+        if (record) hydrateRecord(record);
         else setRecordError('The requested maternal record could not be found.');
       }
     } catch (error) {
@@ -480,7 +478,7 @@ const MaternalRecordForm = ({ resident }) => {
 
   const handleSave = async (event) => {
     event.preventDefault();
-    if (saving || viewingRecord) return;
+    if (saving) return;
     const errors = validate();
     setFieldErrors(errors);
     if (Object.keys(errors).length) {
@@ -509,7 +507,6 @@ const MaternalRecordForm = ({ resident }) => {
       setForm(defaults);
       setBaseline(defaults);
       setSelectedRecord(null);
-      setViewingRecord(false);
       setFieldErrors({});
       edcManuallyEdited.current = false;
       updateQuery('');
@@ -570,7 +567,7 @@ const MaternalRecordForm = ({ resident }) => {
         label={label}
         value={value}
         onChange={(event) => setField(name, event.target.value)}
-        disabled={saving || viewingRecord}
+        disabled={saving}
         error={fieldErrors[name]}
         hint={helper}
         type={type}
@@ -597,7 +594,7 @@ const MaternalRecordForm = ({ resident }) => {
                 name={name}
                 value={option.value}
                 checked={selected.includes(option.value)}
-                disabled={saving || viewingRecord}
+                disabled={saving}
                 onChange={(event) => {
                   const next = event.target.checked
                     ? [...selected, option.value]
@@ -709,7 +706,7 @@ const MaternalRecordForm = ({ resident }) => {
                           name="philhealth_type"
                           value={option.value}
                           checked={selected.includes(option.value)}
-                          disabled={saving || viewingRecord}
+                          disabled={saving}
                           onChange={(event) => {
                             const next = event.target.checked
                               ? [...selected, option.value]
@@ -785,11 +782,6 @@ const MaternalRecordForm = ({ resident }) => {
             </SectionCard>
           </>}
 
-        {viewingRecord && <div className="maternal-viewing-banner" role="status">
-          <span>Viewing a saved maternal record</span>
-          <button type="button" className="maternal-primary-button" onClick={() => setViewingRecord(false)}>Edit this record</button>
-        </div>}
-
         <div className="maternal-action-bar">
           <div className={`maternal-action-status ${dirty ? 'is-dirty' : ''}`} role="status" aria-live="polite" aria-atomic="true">
             {dirty ? <><span className="maternal-unsaved-dot" />Unsaved changes</> : 'All changes saved'}
@@ -798,7 +790,7 @@ const MaternalRecordForm = ({ resident }) => {
             <button type="button" className="maternal-secondary-button" onClick={handleDiscard} disabled={saving}>
               <X size={17} strokeWidth={1.9} aria-hidden="true" />Discard
             </button>
-            <button type="submit" className="maternal-primary-button" disabled={saving || viewingRecord || !dirty}>
+            <button type="submit" className="maternal-primary-button" disabled={saving || !dirty}>
               {saving ? <><Loader2 className="maternal-spinner" size={17} strokeWidth={2} aria-hidden="true" />Saving...</> : <><Save size={17} strokeWidth={1.9} aria-hidden="true" />{selectedRecord ? 'Save changes' : 'Save record'}</>}
             </button>
           </div>
