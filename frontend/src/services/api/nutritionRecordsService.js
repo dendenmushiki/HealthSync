@@ -46,7 +46,10 @@ async function loadOfflineNutritionRecords() {
   records.forEach((record) => merged.set(`${record.record_type}:${record.id}`, record));
   queuedItems.forEach((item) => {
     if (item.localRecord?.record_type && item.localRecord.id !== undefined) {
-      merged.set(`${item.localRecord.record_type}:${item.localRecord.id}`, item.localRecord);
+      const localRecord = item.status === 'SYNCED'
+        ? { ...item.localRecord, offline: false, sync_status: 'SYNCED' }
+        : item.localRecord;
+      merged.set(`${localRecord.record_type}:${localRecord.id}`, localRecord);
     }
   });
   return [...merged.values()];

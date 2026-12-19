@@ -18,6 +18,10 @@ import './NutritionRecordsPage.css';
 const PAGE_SIZES = [10, 25, 50];
 const nameFor = (row) => [row.first_name, row.middle_name, row.last_name, row.suffix].filter(Boolean).join(' ').trim();
 const typeKey = (type) => type === 'Operation Timbang' ? 'operation' : type === 'Adolescent BMI' ? 'adolescent' : type === 'Adult BMI' ? 'adult' : 'unknown';
+const isNotSynced = (record) => {
+  const syncStatus = String(record?.sync_status || '').trim().toUpperCase();
+  return syncStatus ? syncStatus !== 'SYNCED' : record?.offline === true;
+};
 const formatAge = (row) => {
   if (!row.birthdate || !row.record_date) return 'Age unknown';
   const birth = new Date(`${String(row.birthdate).slice(0, 10)}T00:00:00`);
@@ -420,7 +424,7 @@ const NutritionRecordsPage = () => {
                         <span className="nutrition-avatar">{row.profile_photo && <img src={getProfilePhotoUrl(row.profile_photo)} alt="" />}{`${row.first_name?.charAt(0) || ''}${row.last_name?.charAt(0) || ''}`.toUpperCase()}</span>
                         <span><strong>{name}</strong><small>{gender ? `Gender: ${gender}` : 'Gender unknown'} · {household}</small><span className="nutrition-tablet-details">{age}</span></span>
                       </Link></td>
-                      <td><RecordTypeBadge type={row.record_type} />{(row.offline === true || row.sync_status === 'PENDING') && <span className="healthsync-not-synced-badge">Not synced</span>}</td>
+                      <td><RecordTypeBadge type={row.record_type} />{isNotSynced(row) && <span className="healthsync-not-synced-badge">Not synced</span>}</td>
                       <td className="nutrition-hide-tablet"><span className="nutrition-age">{age}</span></td>
                       <td><div className="nutrition-measurement"><strong>{measurements[0] || 'Measurement unavailable'}</strong><small>{measurements.slice(1).join(' · ') || 'No additional measurements'}</small></div></td>
                       <td><IndicatorPopover indicators={row.record_type === 'Operation Timbang' ? row.indicators : []} status={row.status} /></td>
@@ -462,7 +466,7 @@ const NutritionRecordsPage = () => {
       {drawer && <>
         <div className="nutrition-drawer-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setDrawer(null); setSearchParams((current) => { const next = new URLSearchParams(current); next.delete('record'); return next; }); rowFocus.current?.focus(); } }} />
         <aside className="nutrition-record-drawer" role="dialog" aria-modal="true" aria-label="Nutrition record details" ref={drawerRef} tabIndex="-1">
-          <header><button type="button" aria-label="Close record details" onClick={() => { setDrawer(null); setSearchParams((current) => { const next = new URLSearchParams(current); next.delete('record'); return next; }); rowFocus.current?.focus(); }}>×</button><div className="nutrition-record-drawer-title"><span className="nutrition-avatar">{(drawer.first_name || '?').charAt(0)}</span><div><button type="button" className="nutrition-resident-link" onClick={() => window.location.assign(`/residents/${drawer.resident_id}`)}>{nameFor(drawer)}</button><small>{drawer.record_type} · {formatDateOnly(drawer.record_date, { month: 'short', day: 'numeric', year: 'numeric' })}</small>{(drawer.offline === true || drawer.sync_status === 'PENDING') && <span className="healthsync-not-synced-badge">Not synced</span>}</div></div></header>
+          <header><button type="button" aria-label="Close record details" onClick={() => { setDrawer(null); setSearchParams((current) => { const next = new URLSearchParams(current); next.delete('record'); return next; }); rowFocus.current?.focus(); }}>×</button><div className="nutrition-record-drawer-title"><span className="nutrition-avatar">{(drawer.first_name || '?').charAt(0)}</span><div><button type="button" className="nutrition-resident-link" onClick={() => window.location.assign(`/residents/${drawer.resident_id}`)}>{nameFor(drawer)}</button><small>{drawer.record_type} · {formatDateOnly(drawer.record_date, { month: 'short', day: 'numeric', year: 'numeric' })}</small>{isNotSynced(drawer) && <span className="healthsync-not-synced-badge">Not synced</span>}</div></div></header>
           <div className="nutrition-record-drawer-body"><ResultPanel mode={drawer.record_type === 'Operation Timbang' ? 'nutrition' : drawer.record_type === 'Adult BMI' ? 'adult-bmi' : 'bmi'} result={drawer.record_type === 'Adolescent BMI' ? { bmi: drawer.bmi, bmi_for_age_category: drawer.status, bmi_for_age_zscore: drawer.bmi_for_age_zscore } : drawer.record_type === 'Adult BMI' ? { bmi: drawer.bmi, bmi_category: drawer.status, weight_kg: drawer.weight_kg } : drawerDetail || drawer} heightCm={Number(drawer.height_cm)} resident={drawer} /><TrendChart mode={drawer.record_type === 'Adult BMI' ? 'adult-bmi' : drawer.record_type === 'Adolescent BMI' ? 'bmi' : 'nutrition'} items={drawerDetail?.history || []} /></div>
           <footer><Link className="nutrition-secondary-button" to={`/nutrition/records/${typeKey(drawer.record_type)}/${drawer.id}`} state={{ from: `/nutrition${window.location.search}` }}>Open Document</Link><button type="button" className="nutrition-secondary-button" onClick={() => window.location.assign(`/residents/${drawer.resident_id}`)}>View resident</button></footer>
         </aside>

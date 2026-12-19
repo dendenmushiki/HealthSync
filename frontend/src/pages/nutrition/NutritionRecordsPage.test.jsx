@@ -30,3 +30,33 @@ test('shows the nutrition record filters and list without KPI cards', async () =
   expect(screen.getByRole('tab', { name: /All/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Date range/ })).toBeInTheDocument();
 });
+
+test('does not show Not synced when an offline-created record is already synchronized', async () => {
+  listNutritionRecords.mockResolvedValue({
+    success: true,
+    data: {
+      items: [
+        {
+          id: 1, record_type: 'Operation Timbang', record_date: '2026-12-18',
+          first_name: 'Kim', last_name: 'Avelino', resident_id: 7,
+          offline: true, sync_status: 'SYNCED', status: 'Normal',
+        },
+        {
+          id: 2, record_type: 'Operation Timbang', record_date: '2026-12-19',
+          first_name: 'Kim', last_name: 'Avelino', resident_id: 7,
+          offline: true, sync_status: 'PENDING', status: 'Normal',
+        },
+      ],
+      total: 2,
+      counts: { total: 2, type: {} },
+    },
+  });
+
+  render(
+    <MemoryRouter>
+      <NutritionRecordsPage />
+    </MemoryRouter>,
+  );
+
+  expect(await screen.findAllByText('Not synced')).toHaveLength(1);
+});

@@ -8,7 +8,7 @@ import {
   putOfflineRecord,
 } from '../offline/offlineVaultService';
 import { createOfflineSession } from '../offline/offlineSessionService';
-import { enqueueOperation } from '../offline/offlineQueueService';
+import { enqueueOperation, updateOperationStatus } from '../offline/offlineQueueService';
 import { getNutritionRecord, listNutritionRecords } from './nutritionRecordsService';
 
 jest.mock('./apiClient', () => ({
@@ -133,6 +133,40 @@ test('includes an Account A pending Adult BMI entry in private offline recent re
     sync_status: 'PENDING',
   }));
   expect(response.data.offline).toBe(true);
+});
+
+test('does not label a previously synced offline nutrition record as pending', async () => {
+  const queued = await enqueueOperation({
+    operation: 'CREATE',
+    module: 'operation_timbang',
+    table: 'operation_timbang',
+    payload: { resident_id: 21 },
+    userId: 7,
+    localRecord: {
+      id: 700,
+      record_type: 'Operation Timbang',
+      resident_id: 21,
+      record_date: '2026-03-13',
+      first_name: 'Ada',
+      last_name: 'Resident',
+      status: 'Normal',
+      sync_status: 'PENDING',
+    },
+  });
+  await updateOperationStatus(queued.offlineOperationId, {
+    status: 'SYNCED',
+    serverRecordId: 700,
+    localRecord: { ...queued.localRecord, id: 700, offline: true, sync_status: 'SYNCED' },
+  }, 7);
+
+  const response = await listNutritionRecords({ type: 'Operation Timbang' });
+  const syncedRecord = response.data.items.find((record) => record.id === 700);
+
+  expect(syncedRecord).toEqual(expect.objectContaining({
+    id: 700,
+    offline: false,
+    sync_status: 'SYNCED',
+  }));
 });
 
 test('loads synchronized Adult BMI records from the authenticated backend when online', async () => {

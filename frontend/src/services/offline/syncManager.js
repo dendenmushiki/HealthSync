@@ -307,7 +307,7 @@ export function runSync({ manual = false } = {}) {
               id: serverRecordId,
               ...(item.table === 'residents' ? { resident_id: serverRecordId } : {}),
             } : {}),
-            ...(item.table === 'residents' ? { offline: false } : {}),
+            offline: false,
             sync_status: 'SYNCED',
           };
         }

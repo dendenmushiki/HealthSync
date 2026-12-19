@@ -12,7 +12,7 @@ import './UserManagementPage.css';
 
 const ROLES = [
   { value: 'admin', label: 'Admin', description: 'Manages system accounts, settings, and audit logs.' },
-  { value: 'official', label: 'Official', description: 'Views dashboards, reports, and nutrition monitoring.' },
+  { value: 'official', label: 'Official', description: 'View dashboard and reports' },
   { value: 'bhw', label: 'BHW', description: 'Records resident and health data for the barangay.' },
 ];
 const EMPTY_NEW_USER = {

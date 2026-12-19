@@ -265,6 +265,37 @@ test('automatically retries supported direct record types with their original ke
     .toEqual([...orderedKeys, ...orderedKeys]);
 });
 
+test('clears the offline flag on successfully synchronized nutrition records', async () => {
+  const item = {
+    offlineOperationId: 'offline-timbang-record',
+    userId: '7',
+    operation: 'CREATE',
+    table: 'operation_timbang',
+    status: 'PENDING',
+    request: { method: 'POST', url: '/operation-timbang', data: { resident_id: 5 } },
+    localRecord: {
+      id: 'offline:offline-timbang-record',
+      record_type: 'Operation Timbang',
+      resident_id: 5,
+      offline: true,
+      sync_status: 'PENDING',
+    },
+  };
+  queue = [item];
+  api.request.mockResolvedValue({
+    data: { success: true, data: { timbang_id: 91, resident_id: 5 } },
+  });
+
+  await runSync();
+
+  expect(item.status).toBe('SYNCED');
+  expect(item.localRecord).toEqual(expect.objectContaining({
+    id: 91,
+    offline: false,
+    sync_status: 'SYNCED',
+  }));
+});
+
 test('does not synchronize legacy report remark queue entries', async () => {
   const remark = {
     offlineOperationId: 'legacy-report-remark',
