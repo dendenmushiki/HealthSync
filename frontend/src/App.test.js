@@ -377,7 +377,7 @@ test('uses the existing unlock screen for a legacy PIN-only vault without a prep
     deviceId: 'device-local',
     createdAt: Date.now(),
   }));
-  render(
+  const { container } = render(
     <AuthContext.Provider value={{
       user: { ...bhwUser, device_id: 'device-local', offline_pin_enrolled: true },
       loading: false,
@@ -399,6 +399,8 @@ test('uses the existing unlock screen for a legacy PIN-only vault without a prep
     </AuthContext.Provider>
   );
 
+  expect(container.querySelector('.hs-lock-background')).toHaveAttribute('inert');
+  expect(container.querySelector('.hs-lock-background .dashboard-page')).toBeInTheDocument();
   expect(await screen.findByLabelText('PIN digit 1 of 6')).toBeInTheDocument();
   expect(screen.getByText(/Enter your current 6-digit PIN once to migrate this older offline queue/)).toBeInTheDocument();
   expect(screen.queryByText(/Prepare automatic sync/i)).not.toBeInTheDocument();

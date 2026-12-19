@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  AlertCircle, Eye, EyeOff, Info, KeyRound, Loader2, LockKeyhole, LockOpen,
-  LogIn, LogOut, RotateCcw, ShieldCheck, Timer, X,
+  AlertCircle, Eye, EyeOff, Info, Loader2, LockKeyhole, LockOpen,
+  LogOut, RotateCcw, ShieldCheck, Timer, X,
 } from 'lucide-react';
 import appPackage from '../../../package.json';
 import PinDigitInput from '../../components/common/PinDigitInput';
@@ -64,7 +64,6 @@ export default function OfflineUnlockScreen({
   const [modalError, setModalError] = useState('');
   const [modalBusy, setModalBusy] = useState(false);
   const [identityHidden, setIdentityHidden] = useState(getInitialIdentityPreference);
-  const [signInAfterLogout, setSignInAfterLogout] = useState(false);
   const pinInputRef = useRef(EMPTY_PIN);
   const busyRef = useRef(false);
   const cardRef = useRef(null);
@@ -221,7 +220,7 @@ export default function OfflineUnlockScreen({
       } else {
         setError({
           kind: 'general',
-          message: message || 'Offline access could not be unlocked. Try again or review the recovery options.',
+          message: message || 'Offline access could not be unlocked. Try again.',
         });
       }
       pinInputRef.current.clear(true);
@@ -245,9 +244,8 @@ export default function OfflineUnlockScreen({
     pinInputRef.current.focusFirst();
   };
 
-  const openModal = (name, trigger, signIn = false) => {
+  const openModal = (name, trigger) => {
     modalTriggerRef.current = trigger;
-    setSignInAfterLogout(signIn);
     setModalError('');
     setModal(name);
   };
@@ -280,7 +278,7 @@ export default function OfflineUnlockScreen({
     : '';
 
   return (
-    <AuthScreen size="pin" className="hs-lock-screen">
+    <AuthScreen size="pin" className="hs-lock-screen" showThemeToggle={false}>
       <section
         className="hs-lock-card"
         ref={cardRef}
@@ -334,9 +332,6 @@ export default function OfflineUnlockScreen({
                   <span>Temporary lockout</span>
                   <strong aria-live="off">{formatCountdown(lockoutRemaining)}</strong>
                 </div>
-                {online && <button type="button" className="hs-lock-secondary hs-lock-password-recovery" onClick={(event) => openModal('signout', event.currentTarget, true)}>
-                  <LogIn size={15} aria-hidden="true" />Sign in with password instead
-                </button>}
               </>
             ) : authorized && attemptMessage ? (
               <div className={`hs-lock-attempts ${attemptDanger ? 'is-danger' : attemptWarning ? 'is-warning' : ''}`} role="status" aria-live="polite">
@@ -379,19 +374,7 @@ export default function OfflineUnlockScreen({
                 : 'Offline authorization is unavailable for this account or device. Reconnect, sign in, and set up a PIN before using offline data.'}
             </div>}
 
-            <nav className="hs-lock-actions" aria-label="Account recovery">
-              <button
-                ref={modalTriggerRef}
-                type="button"
-                onClick={(event) => openModal('forgot', event.currentTarget)}
-              >
-                <KeyRound size={14} aria-hidden="true" />Forgot PIN?
-              </button>
-              {online && <button type="button" onClick={(event) => openModal('signout', event.currentTarget, true)}>
-                <LogIn size={14} aria-hidden="true" />Sign in with password instead
-              </button>}
-            </nav>
-            <button type="button" className="hs-lock-switch-user" onClick={(event) => openModal('signout', event.currentTarget)}>
+            <button ref={modalTriggerRef} type="button" className="hs-lock-switch-user" onClick={(event) => openModal('signout', event.currentTarget)}>
               <LogOut size={14} aria-hidden="true" />Sign out / switch user
             </button>
           </>
@@ -412,25 +395,17 @@ export default function OfflineUnlockScreen({
           ref={dialogRef}
         >
           <button type="button" className="hs-lock-modal-close" onClick={closeModal} aria-label="Close dialog"><X size={18} aria-hidden="true" /></button>
-          {modal === 'forgot' ? <>
-            <h2 id="hs-lock-modal-title">Forgot your PIN?</h2>
-            <p>Your account password cannot unlock or reset the encrypted data on this device. HealthSync does not currently have a self-service PIN recovery flow. Contact your administrator for account help; the server cannot restore offline changes that have not synced.</p>
-            <p className="hs-lock-modal-warning">Changes that have not synced are encrypted here and may become inaccessible if this device’s offline vault is reset. Data already synced to the server is not affected.</p>
-            <div className="hs-lock-modal-actions">
-              <button type="button" className="hs-lock-secondary" onClick={closeModal}>Close</button>
-            </div>
-          </> : <>
-            <h2 id="hs-lock-modal-title">{signInAfterLogout ? 'Sign out to continue?' : 'Sign out or switch user?'}</h2>
+          <>
+            <h2 id="hs-lock-modal-title">Sign out or switch user?</h2>
             <p>Signing out clears this device’s offline authorization but keeps encrypted queued changes on this device. Their count can’t be checked while HealthSync is locked, and they won’t sync until you sign in as the same account and unlock it.</p>
-            {signInAfterLogout && <p>Signing out keeps encrypted queued changes on this device. On the sign-in page, use your normal account password. A legacy PIN-only vault may still require its existing PIN once.</p>}
             {modalError && <p className="hs-lock-feedback is-general" role="alert">{modalError}</p>}
             <div className="hs-lock-modal-actions">
               <button type="button" className="hs-lock-secondary" onClick={closeModal} disabled={modalBusy}>Cancel</button>
               <button type="button" className="hs-lock-primary hs-lock-modal-primary" onClick={confirmSignOut} disabled={modalBusy}>
-                {modalBusy ? 'Signing out…' : signInAfterLogout ? 'Sign out and continue' : 'Sign out'}
+                {modalBusy ? 'Signing out…' : 'Sign out'}
               </button>
             </div>
-          </>}
+          </>
         </section>
       </div>}
     </AuthScreen>

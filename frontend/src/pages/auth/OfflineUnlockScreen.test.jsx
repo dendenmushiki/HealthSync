@@ -154,18 +154,11 @@ test('releases a stuck unlock after a timeout instead of staying busy forever', 
   }
 });
 
-test('explains that online password sign-in preserves queued changes after a password-vault mismatch', async () => {
-  const { logout } = renderScreen({ online: true });
+test('hides the removed PIN recovery and password sign-in actions', () => {
+  renderScreen({ online: true });
 
-  fireEvent.click(screen.getByRole('button', { name: 'Sign in with password instead' }));
-
-  expect(screen.getByRole('dialog')).toHaveTextContent(
-    'On the sign-in page, use your normal account password.'
-  );
-  expect(screen.getByRole('dialog')).toHaveTextContent(
-    'Signing out keeps encrypted queued changes on this device.'
-  );
-
-  fireEvent.click(screen.getByRole('button', { name: 'Sign out and continue' }));
-  await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole('button', { name: 'Forgot PIN?' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Sign in with password instead' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Color theme' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Sign out / switch user' })).toBeInTheDocument();
 });

@@ -167,7 +167,7 @@ export const AuthProvider = ({ children }) => {
                   setOfflineVaultError(!confirmedRevocation && (
                     !error.response || Number(error.response.status) >= 500
                   )
-                    ? 'The server could not confirm this device right now. You can still unlock local data with your PIN; synchronization will resume when the server is available.'
+                    ? null
                     : error.message || 'The online session could not be verified. Offline data remains locked.');
                 }
               }
@@ -419,7 +419,7 @@ export const AuthProvider = ({ children }) => {
           if (!errorCode) setOfflineVaultError(error.message || 'Device authorization could not be verified.');
           return false;
         }
-        setOfflineVaultError('The server could not confirm this device right now. Local PIN unlock remains available; synchronization will resume when the server is available.');
+        setOfflineVaultError(null);
         if (!isOfflineVaultUnlocked(user.user_id)) setOfflineVaultNeedsUnlock(true);
         return true;
       })

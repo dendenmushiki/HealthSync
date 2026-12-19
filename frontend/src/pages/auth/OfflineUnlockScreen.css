@@ -1,4 +1,13 @@
-.auth-screen-pin { position: fixed; z-index: 1100; inset: 0; justify-content: center; overflow-y: auto; }
+.auth-screen-pin {
+  position: fixed;
+  z-index: 1100;
+  inset: 0;
+  justify-content: center;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, .58);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
 .hs-lock-screen .hs-lock-card {
   width: min(400px, calc(100vw - 32px));
   margin: auto;
@@ -42,10 +51,7 @@ html[data-theme='dark'] .hs-lock-primary { border-color: #0e9f98; background: #0
 .hs-lock-primary:disabled { border-color: #0e9f98; background: #0e9f98; color: #fff; opacity: .50; cursor: not-allowed; }
 .hs-lock-spinner { animation: hs-lock-spin .8s linear infinite; }
 @keyframes hs-lock-spin { to { transform: rotate(360deg); } }
-.hs-lock-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); align-items: center; margin-top: 4px; border-bottom: 1px solid var(--auth-border); }
-.hs-lock-actions button { display: inline-flex; min-width: 0; min-height: 44px; align-items: center; justify-content: center; gap: 5px; padding: 6px 4px; border: 0; background: transparent; color: var(--auth-primary); font: inherit; font-size: 13px; cursor: pointer; }
-.hs-lock-actions button + button { border-left: 1px solid var(--auth-border); }
-.hs-lock-actions button:hover,.hs-lock-switch-user:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hs-lock-switch-user:hover { text-decoration: underline; text-underline-offset: 3px; }
 .hs-lock-switch-user { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 5px; margin: 2px auto 0; padding: 5px 8px; border: 0; background: transparent; color: var(--auth-muted); font: inherit; font-size: 13px; cursor: pointer; }
 .hs-lock-footer { display: flex; justify-content: center; margin-top: 1px; color: var(--auth-muted); font-size: 11px; }
 .hs-lock-success { margin: 8px 0; color: var(--auth-success); font-size: 13px; font-weight: 700; }
@@ -54,29 +60,25 @@ html[data-theme='dark'] .hs-lock-primary { border-color: #0e9f98; background: #0
 .hs-lock-modal { position: relative; width: min(420px,100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 20px; border: 1px solid var(--auth-border); border-radius: 14px; background: var(--auth-card); color: var(--auth-text); box-shadow: 0 20px 50px rgba(0,0,0,.28); }
 .hs-lock-modal h2 { margin: 0 44px 8px 0; font-size: 18px; }
 .hs-lock-modal p { color: var(--auth-muted); font-size: 13px; line-height: 1.5; }
-.hs-lock-modal-warning { padding: 9px; border: 1px solid var(--auth-warning); border-radius: 8px; background: var(--auth-warning-soft); color: var(--auth-warning) !important; }
 .hs-lock-modal-close { position:absolute; top:8px; right:8px; display:grid; width:44px; height:44px; place-items:center; border:0; border-radius:8px; background:transparent; color:var(--auth-muted); cursor:pointer; }
 .hs-lock-modal-actions { display:flex; justify-content:flex-end; gap:8px; }
 .hs-lock-secondary { min-height:44px; padding:8px 12px; border:1px solid var(--auth-border); border-radius:9px; background:var(--auth-card); color:var(--auth-text); font:inherit; cursor:pointer; }
 .hs-lock-modal-primary { width:auto; margin:0; padding:8px 12px; }
-.hs-lock-password-recovery { display:flex; width:100%; min-height:44px; align-items:center; justify-content:center; gap:6px; margin:0 0 8px; border-color:var(--auth-primary); color:var(--auth-primary); background:var(--auth-card); }
 
-html[data-theme='dark'] .hs-lock-screen { background: transparent; }
-.hs-lock-screen + * { pointer-events:none; }
+.hs-lock-background { position: relative; z-index: 0; min-height: 100vh; }
+.hs-lock-background,
+.hs-lock-background * { pointer-events: none !important; }
 
 @media (max-width: 420px) {
-  .auth-screen-pin { justify-content:flex-start; padding:16px; }
+  .auth-screen-pin { padding:16px; }
   .hs-lock-screen .hs-lock-card { width:100%; padding:14px 20px 10px; }
   .hs-lock-brand { margin-bottom:4px; }
   .hs-lock-avatar-wrap { margin-bottom:5px; }
   .hs-lock-copy { margin-bottom:8px; }
-  .hs-lock-actions button { font-size:12px; }
 }
 
 @media (max-width: 340px) {
   .hs-lock-screen .hs-lock-card { padding-inline:12px; }
-  .hs-lock-actions { grid-template-columns:1fr 1fr; }
-  .hs-lock-actions button { padding-inline:2px; }
 }
 
 @media (max-height: 640px) {

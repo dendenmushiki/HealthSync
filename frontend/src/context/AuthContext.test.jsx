@@ -155,6 +155,7 @@ function AuthControls() {
       <output data-testid="pin-setup-required">{String(Boolean(auth.user?.offline_pin_setup_required))}</output>
       <output data-testid="pin-enrolled">{String(Boolean(auth.user?.offline_pin_enrolled))}</output>
       <output data-testid="cleanup-error">{String(auth.sessionCleanupError || '')}</output>
+      <output data-testid="offline-vault-error">{String(auth.offlineVaultError || '')}</output>
       <output data-testid="loading">{String(auth.loading)}</output>
       <output data-testid="password-changed">{String(passwordChanged)}</output>
       <output data-testid="offline-unlock-error">{offlineUnlockError}</output>
@@ -579,6 +580,7 @@ test('allows local PIN unlock when the backend token has expired', async () => {
   await waitFor(() => expect(checkDeviceAuthorization).toHaveBeenCalled());
   expect(isOfflineVaultUnlocked(7)).toBe(false);
   await waitFor(() => expect(screen.getByTestId('needs-unlock')).toHaveTextContent('true'));
+  expect(screen.getByTestId('offline-vault-error')).toBeEmptyDOMElement();
   expect(getOfflineSession()).toEqual(expect.objectContaining({ userId: '7', deviceId: 'device-local' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Unlock with registered PIN' }));

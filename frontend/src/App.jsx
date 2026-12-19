@@ -208,34 +208,26 @@ function AppContentBody() {
   if (user?.must_change_password || user?.offline_pin_setup_required) {
     return <Navigate to="/change-password" replace />;
   }
-  if (user && !offlineVaultReady && offlineVaultNeedsUnlock && (online || offlineAuthorized)) {
-    return (
-      <OfflineUnlockScreen
-        user={user}
-        unlockOfflineAccess={unlockOfflineAccess}
-        logout={logout}
-        online={online}
-        authorized
-        migrationRequired={offlineVaultMigrationRequired}
-        offlineVaultError={offlineVaultError}
-        returnPath={getLastVisitedRoute(user.user_id)}
-      />
-    );
-  }
-  if (user && !online && (!offlineAuthorized || !offlineVaultReady)) {
-    return (
-      <OfflineUnlockScreen
-        user={user}
-        unlockOfflineAccess={unlockOfflineAccess}
-        logout={logout}
-        online={online}
-        authorized={offlineAuthorized}
-        migrationRequired={false}
-        offlineVaultError={offlineVaultError}
-        returnPath={getLastVisitedRoute(user.user_id)}
-      />
-    );
-  }
+  const needsPinUnlock = Boolean(
+    user && !offlineVaultReady && offlineVaultNeedsUnlock && (online || offlineAuthorized)
+  );
+  const needsOfflineLock = Boolean(
+    user && !online && (!offlineAuthorized || !offlineVaultReady)
+  );
+  const showOfflineUnlock = needsPinUnlock || needsOfflineLock;
+  const offlineUnlockScreen = showOfflineUnlock && (
+    <OfflineUnlockScreen
+      user={user}
+      unlockOfflineAccess={unlockOfflineAccess}
+      logout={logout}
+      online={online}
+      authorized={needsPinUnlock || offlineAuthorized}
+      migrationRequired={needsPinUnlock && offlineVaultMigrationRequired}
+      offlineVaultError={offlineVaultError}
+      returnPath={getLastVisitedRoute(user.user_id)}
+    />
+  );
+  if (showOfflineUnlock && isLoginRoute) return offlineUnlockScreen;
 
   if (isLoginRoute && user && offlineVaultReady) {
     const destination = getLastVisitedRoute(user.user_id) ||
@@ -252,7 +244,19 @@ function AppContentBody() {
     );
   }
 
-  return <><InactivityLockManager /><AppShell /></>;
+  return (
+    <>
+      <InactivityLockManager />
+      <div
+        className={showOfflineUnlock ? 'hs-lock-background' : undefined}
+        aria-hidden={showOfflineUnlock || undefined}
+        inert={showOfflineUnlock}
+      >
+        <AppShell />
+      </div>
+      {offlineUnlockScreen}
+    </>
+  );
 }
 
 export function InactivityLockManager() {
