@@ -311,23 +311,7 @@ test('shows Backup only to Administrator accounts', async () => {
       });
     }
     if (path === '/admin/backups/status') {
-      return Promise.resolve({ data: { success: true, data: {
-        lastBackupAt: null,
-        daysSinceLastBackup: null,
-        rowCountsByArea: {},
-        keyHealth: { configured: true, activeKeyId: 'v1' },
-        reminder: { enabled: true, thresholdDays: 7, due: true },
-      } } });
-    }
-    if (path === '/admin/backup-settings') {
-      return Promise.resolve({ data: { success: true, data: {
-        reminderEnabled: true,
-        reminderThresholdDays: 7,
-        includeUploadsDefault: false,
-      } } });
-    }
-    if (path === '/admin/backups') {
-      return Promise.resolve({ data: { success: true, data: { items: [], page: 1, pageSize: 20, total: 0 } } });
+      return Promise.resolve({ data: { success: true, data: { lastBackupAt: null } } });
     }
     return Promise.resolve({ data: { success: true, data: {} } });
   });
@@ -342,7 +326,7 @@ test('shows Backup only to Administrator accounts', async () => {
   );
 
   expect(await screen.findByRole('tab', { name: 'Backup' })).toHaveAttribute('aria-selected', 'true');
-  expect(await screen.findByRole('heading', { name: 'Create backup' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Database Backup' })).toBeInTheDocument();
 
   cleanup();
   render(

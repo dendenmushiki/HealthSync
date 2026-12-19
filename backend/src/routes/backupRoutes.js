@@ -5,14 +5,7 @@ const {
   requireBackupHttps,
   requireFreshBackupAdmin,
 } = require('../middleware/requireFreshBackupAdmin');
-const { uploadBackupForVerification } = require('../middleware/backupVerifyUpload');
-const {
-  backupStatus,
-  beginVerification,
-  createBackup,
-  listBackups,
-  verifyBackup,
-} = require('../controllers/backupController');
+const { backupStatus, downloadBackup } = require('../controllers/backupController');
 
 const router = express.Router();
 
@@ -22,9 +15,7 @@ router.use((req, res, next) => {
   next();
 }, auditUnauthenticatedBackupRequest, authenticateToken, requireFreshBackupAdmin, requireBackupHttps);
 
-router.post('/', createBackup);
 router.get('/status', backupStatus);
-router.get('/', listBackups);
-router.post('/verify', beginVerification, uploadBackupForVerification, verifyBackup);
+router.get('/download', downloadBackup);
 
 module.exports = router;
