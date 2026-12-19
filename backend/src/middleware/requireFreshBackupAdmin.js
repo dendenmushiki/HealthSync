@@ -71,10 +71,9 @@ const requireFreshBackupAdmin = async (req, res, next) => {
 };
 
 const requireBackupHttps = async (req, res, next) => {
-  const forwardedProtocol = String(req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
-  const trustProxy = ['1', 'true'].includes(String(process.env.TRUST_PROXY || '').toLowerCase());
-  const isHttps = Boolean(req.secure) || (trustProxy && forwardedProtocol === 'https');
-  if (isHttps) return next();
+  if (String(process.env.NODE_ENV || '').toLowerCase() !== 'production' || req.secure) {
+    return next();
+  }
 
   await logAudit({
     actorId: req.user?.user_id,

@@ -10,7 +10,7 @@ Static inventory of the current worktree, audited on 2026-11-30. No application 
 | Router | `react-router-dom` 6.28.0; `BrowserRouter`, no `basename` |
 | Build | CRA production output in `frontend/build`; `homepage` is not set |
 | API server | Express 5.2.1, JSON API mounted under `/api` |
-| API base | `REACT_APP_API_URL`, default `http://localhost:5000/api` in `frontend/src/services/api/apiClient.js:7` |
+| API base | Production requires an HTTPS `REACT_APP_API_URL`; development defaults to `http://localhost:5000/api` via `frontend/src/services/api/apiBaseUrl.js` |
 | Hosting / SPA fallback | No hosting, proxy, or rewrite configuration was found in the repository. The frontend README says committing the source does not deploy it. Production host behavior and deep-link refresh are therefore **unverified**. |
 | Service worker | `frontend/src/index.js:23` calls `unregister()`. `register()` is defined in `frontend/src/serviceWorkerRegistration.js` but no call site was found. See audit finding RA-02. |
 

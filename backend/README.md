@@ -153,9 +153,11 @@ and displayed in `Asia/Manila`; SQL sorting uses the stored timestamp and ID.
 All audit writes go through `logAudit` (the older `writeAudit` name remains a
 compatibility alias). It redacts credential-like field names and bearer/JWT or
 bcrypt values, records the request IP and user agent through request context,
-and stores explicit actor and target fields. Set `TRUST_PROXY=1` only when
-HealthSync is behind a trusted reverse proxy; otherwise the backend uses the
-socket-derived client address. Never grant the application database account
+and stores explicit actor and target fields. In production, Express trusts
+exactly one reverse-proxy hop for Render's TLS termination and forwarded client
+address. Outside production, set `TRUST_PROXY=1` only when using a trusted
+reverse proxy. Do not expose the production Node server outside its trusted
+proxy. Never grant the application database account
 `UPDATE` or `DELETE` on `audit_logs`; the HTTP API exposes only read and export
 operations. No retention job deletes audit events. The inspected development
 database contained 333 events at the time of the audit; no archival policy is

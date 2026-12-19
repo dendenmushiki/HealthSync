@@ -1,8 +1,10 @@
+import { API_BASE_URL } from '../services/api/apiBaseUrl';
+
 export function getProfilePhotoUrl(photoPath) {
   if (!photoPath) return '';
   try {
     const imagePath = String(photoPath).replace(/^\/uploads(?=\/)/, '/api/uploads');
-    return new URL(imagePath, process.env.REACT_APP_API_URL || 'http://localhost:5000/api').toString();
+    return new URL(imagePath, API_BASE_URL).toString();
   } catch (error) {
     return photoPath;
   }

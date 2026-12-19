@@ -23,6 +23,7 @@ const auditContext = require('./middleware/auditContext');
 const childHealthRoutes = require('./routes/childHealthRoutes');
 const residentMedicalRecordRoutes = require('./routes/residentMedicalRecordRoutes');
 const nutritionRecordRoutes = require('./routes/nutritionRecordRoutes');
+const configureTrustProxy = require('./config/trustProxy');
 
 const {
   notFoundHandler,
@@ -33,10 +34,8 @@ dotenv.config();
 
 const app = express();
 
-// Trust Render's reverse proxy when configured.
-if (['1', 'true'].includes(String(process.env.TRUST_PROXY || '').toLowerCase())) {
-  app.set('trust proxy', 1);
-}
+// Render terminates TLS at one trusted proxy hop in production.
+configureTrustProxy(app);
 
 // Security middleware.
 app.use(helmet());

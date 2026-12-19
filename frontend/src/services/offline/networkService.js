@@ -1,3 +1,5 @@
+import { API_BASE_URL } from '../api/apiBaseUrl';
+
 const listeners = new Set();
 const RETRY_DELAYS = [2000, 5000, 10000, 30000, 60000];
 
@@ -113,7 +115,7 @@ export function isOffline() {
 export async function checkNow() {
   if (healthCheckPromise) return healthCheckPromise;
   browserOnlineHint = typeof navigator === 'undefined' || navigator.onLine;
-  const apiBase = (process.env.REACT_APP_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
+  const apiBase = API_BASE_URL.replace(/\/+$/, '');
   const separator = apiBase.includes('?') ? '&' : '?';
   const url = `${apiBase}/health${separator}_=${Date.now()}`;
   healthCheckPromise = (async () => {

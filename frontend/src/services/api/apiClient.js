@@ -2,9 +2,10 @@ import axios from 'axios';
 import { v4 as uuidv4 } from 'uuid';
 import { enqueueOperation, updateOperationStatus } from '../offline/offlineQueueService';
 import { setBackendAvailability } from '../offline/networkService';
+import { API_BASE_URL } from './apiBaseUrl';
 
 const api = axios.create({
-  baseURL: process.env.REACT_APP_API_URL || 'http://localhost:5000/api',
+  baseURL: API_BASE_URL,
   timeout: 10000,
 });
 
