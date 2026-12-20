@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
 import { ThemeProvider } from '../../context/ThemeContext';
@@ -98,12 +98,13 @@ test('routes directly to the dashboard after password and PIN setup are both com
   api.post.mockResolvedValueOnce({
     data: { success: true, data: { token: 'new-token', user: { ...interimUser, must_change_password: false } } },
   });
+  let finishSetup;
 
   function FlowHarness() {
     const [user, setUser] = React.useState(interimUser);
-    const completePasswordChange = React.useCallback(async () => {
+    const completePasswordChange = React.useCallback(() => {
       setUser(completedUser);
-      return true;
+      return new Promise((resolve) => { finishSetup = resolve; });
     }, [completedUser]);
 
     return (
@@ -147,6 +148,9 @@ test('routes directly to the dashboard after password and PIN setup are both com
   );
   fireEvent.click(screen.getByRole('button', { name: 'Save password and PIN' }));
 
+  expect(await screen.findByRole('heading', { name: 'Finishing setup' })).toBeInTheDocument();
+  expect(screen.queryByLabelText('PIN digit 1 of 6')).not.toBeInTheDocument();
+  await act(async () => { finishSetup(true); });
   expect(await screen.findByTestId('dashboard-route')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Set your offline PIN' })).not.toBeInTheDocument();
   expect(screen.queryByLabelText('PIN digit 1 of 6')).not.toBeInTheDocument();

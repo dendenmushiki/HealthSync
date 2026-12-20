@@ -235,6 +235,12 @@ const ForcePasswordChangePage = () => {
             {offlineWarning && <p className="hs-force-inline-alert" role="status"><AlertCircle size={15} aria-hidden="true" />{offlineWarning}</p>}
             <button type="button" className="hs-force-primary" onClick={continueToWorkspace}>Continue to HealthSync</button>
           </div>
+        ) : busy && passwordUpdated ? (
+          <div className="hs-force-complete" role="status" aria-live="polite">
+            <span className="hs-force-check"><Loader2 className="hs-force-spinner" size={24} aria-hidden="true" /></span>
+            <h1 id="hs-force-title">Finishing setup</h1>
+            <p>Please wait while HealthSync secures your account.</p>
+          </div>
         ) : (
           <>
             <p className="hs-force-eyebrow"><ShieldAlert size={14} aria-hidden="true" />Security requirement</p>
