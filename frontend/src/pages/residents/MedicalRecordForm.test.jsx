@@ -31,21 +31,26 @@ jest.mock('../../services/api/childHealthService', () => ({
 
 test('clinical form shows profile demographics as read-only and keeps record fields editable', async () => {
   listResidentMedicalRecords.mockResolvedValue({ success: true, data: [] });
-  render(<MemoryRouter><ClinicalRecordForm resident={{
-    resident_id: 7,
-    first_name: 'Ana',
-    middle_name: 'Maria',
-    last_name: 'Santos',
-    suffix: 'Jr.',
-    birthdate: '1981-01-05',
-    sex: 'female',
-    civil_status: 'Single',
-    household_no: 'HH-12',
-    address: 'Poblacion',
-    philhealth_id_no: 'PH-123',
-    contact_no: '09123456789',
-    occupation: 'Teacher'
-  }} /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/residents/7/medical-records/clinical']}>
+    <Routes>
+      <Route path="/residents/7/medical-records/clinical" element={<ClinicalRecordForm resident={{
+        resident_id: 7,
+        first_name: 'Ana',
+        middle_name: 'Maria',
+        last_name: 'Santos',
+        suffix: 'Jr.',
+        birthdate: '1981-01-05',
+        sex: 'female',
+        civil_status: 'Single',
+        household_no: 'HH-12',
+        address: 'Poblacion',
+        philhealth_id_no: 'PH-123',
+        contact_no: '09123456789',
+        occupation: 'Teacher'
+      }} />} />
+      <Route path="/residents/7/edit" element={<h1>Resident profile editor</h1>} />
+    </Routes>
+  </MemoryRouter>);
 
   await screen.findByRole('heading', { name: 'Resident Demographics' });
   expect(screen.queryByText('Visit history')).not.toBeInTheDocument();
@@ -61,6 +66,9 @@ test('clinical form shows profile demographics as read-only and keeps record fie
   expect(screen.getByRole('combobox', { name: /Client Type/ })).toBeInTheDocument();
   expect(screen.queryByLabelText('First Name')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Edit in resident profile' })).toHaveAttribute('href', '/residents/7/edit');
+
+  fireEvent.click(screen.getByRole('link', { name: 'Edit in resident profile' }));
+  expect(await screen.findByRole('heading', { name: 'Resident profile editor' })).toBeInTheDocument();
 });
 
 test('legacy clinical records open in the current form and save back to the legacy table', async () => {

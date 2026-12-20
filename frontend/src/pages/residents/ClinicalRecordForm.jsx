@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Baby,
   CalendarDays,
@@ -747,7 +747,7 @@ const ClinicalRecordForm = ({ resident }) => {
           <div className="clinical-card-heading clinical-card-heading-with-action">
             <span><Icon name="person" /></span>
             <div><h2>Resident Demographics</h2><p>Resident profile details and additional clinical information.</p></div>
-            <a className="clinical-edit-profile-link" href={`/residents/${resident.resident_id}/edit`}><Icon name="external" />Edit in resident profile</a>
+            <Link className="clinical-edit-profile-link" to={`/residents/${resident.resident_id}/edit`}><Icon name="external" />Edit in resident profile</Link>
           </div>
           <div className="clinical-section-body">
             <dl className="clinical-demographics-summary">
