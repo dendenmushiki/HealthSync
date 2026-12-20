@@ -1,6 +1,7 @@
 const pool = require('../config/database');
 const logger = require('../services/logger');
 const { ensureResidentSchema } = require('../services/residentSchemaService');
+const { isNutritionRiskStatus } = require('../services/nutritionClassificationService');
 
 const RECORD_TYPES = {
   clinical: 'Clinical Record',
@@ -42,6 +43,20 @@ const asDate = (value) => {
 };
 
 const displayRecordType = (type) => RECORD_TYPES[type] || type;
+
+const buildNutritionAlert = (status) => {
+  const riskStatuses = String(status || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value) => isNutritionRiskStatus(value) || /malnutrition/i.test(value));
+  if (!riskStatuses.length) return null;
+
+  return {
+    type: riskStatuses.some((value) => /severe/i.test(value)) ? 'danger' : 'warning',
+    title: 'Nutrition follow-up recommended',
+    description: `Latest recorded nutrition assessment: ${status}.`
+  };
+};
 
 const isUpdated = (createdAt, updatedAt) => {
   const created = asDate(createdAt);
@@ -256,13 +271,8 @@ const getResidentSummary = async (req, res) => {
       .filter((candidate) => candidate.nutritionStatus)
       .sort((left, right) => (asDate(right.date)?.getTime() || 0) - (asDate(left.date)?.getTime() || 0))[0]?.nutritionStatus || null;
     const activeAlerts = [];
-    if (latestStatus && /(underweight|wast(ed|ing)|stunt(ed|ing)|severe|malnutrition)/i.test(latestStatus)) {
-      activeAlerts.push({
-        type: /severe/i.test(latestStatus) ? 'danger' : 'warning',
-        title: 'Nutrition follow-up recommended',
-        description: `Latest recorded nutrition assessment: ${latestStatus}.`
-      });
-    }
+    const nutritionAlert = buildNutritionAlert(latestStatus);
+    if (nutritionAlert) activeAlerts.push(nutritionAlert);
 
     const sortedVisits = visitCandidates
       .filter((event) => asDate(event.date))
@@ -300,4 +310,4 @@ const getResidentSummary = async (req, res) => {
   }
 };
 
-module.exports = { getResidentSummary };
+module.exports = { buildNutritionAlert, getResidentSummary };

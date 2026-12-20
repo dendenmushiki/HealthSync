@@ -86,6 +86,7 @@ test('official accounts are restricted to dashboard, report, and settings access
   assert.match(dashboardRoutes, /authorizeRole\(\['bhw', 'official'\]\)/);
   assert.match(dashboardRoutes, /authorizeRole\(\['bhw'\]\)/);
   assert.match(reportRoutes, /authorizeRole\(\['bhw', 'official'\]\)/);
+  assert.match(reportRoutes, /router\.put\([\s\S]*'\/fhsis\/remarks'[\s\S]*authorizeRole\(\['bhw'\]\)/);
   assert.match(settingsRoutes, /authorizeRole\(\['admin', 'bhw', 'official'\]\)/);
 
   assert.match(appRoutes, /allowed=\{\['bhw', 'official'\]\}/);

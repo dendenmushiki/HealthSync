@@ -362,9 +362,10 @@ const ReportsPage = () => {
   const reportIsStale = metadata.generatedAt && Date.now() - new Date(metadata.generatedAt).getTime() > 24 * 60 * 60 * 1000;
   const municipality = [metadata.barangay, metadata.municipality].filter(Boolean).join(', ');
   const periodLabel = periodCaption(range);
-  const canEdit = ['bhw', 'official'].includes(String(user?.role || '').toLowerCase());
+  const canEdit = String(user?.role || '').toLowerCase() === 'bhw';
 
   const persistRemark = useCallback((key, value) => {
+    if (!canEdit) return;
     pendingRef.current = true;
     setRemarks((current) => ({ ...current, [key]: { ...(current[key] || {}), remark: value, status: 'saving' } }));
     if (key === 'general') setGeneralNoteStatus('saving');
@@ -393,9 +394,10 @@ const ReportsPage = () => {
           pendingRef.current = true;
           console.error('Unable to save HealthSync report remark.', saveError);
         });
-  }, [periodKey, user?.full_name]);
+  }, [canEdit, periodKey, user?.full_name]);
 
   const setRemarkValue = useCallback((key, value) => {
+    if (!canEdit) return;
     if (value.length > REMARK_LIMIT) return;
     setRemarks((current) => {
       const next = { ...current, [key]: { ...(current[key] || {}), remark: value, status: 'saving' } };
@@ -410,9 +412,10 @@ const ReportsPage = () => {
       delete timers.current[key];
       persistRemark(key, value);
     }, 800);
-  }, [periodKey, persistRemark]);
+  }, [canEdit, periodKey, persistRemark]);
 
   const saveRemarkNow = useCallback((key) => {
+    if (!canEdit) return;
     if (!timers.current[key] && remarks[key]?.status !== 'failed' && (key !== 'general' || generalNoteStatus !== 'failed')) return;
     if (timers.current[key]) {
       window.clearTimeout(timers.current[key]);
@@ -420,7 +423,7 @@ const ReportsPage = () => {
     }
     const value = remarkValuesRef.current[key] ?? (key === 'general' ? generalNote : remarks[key]?.remark || '');
     persistRemark(key, value);
-  }, [generalNote, generalNoteStatus, persistRemark, remarks]);
+  }, [canEdit, generalNote, generalNoteStatus, persistRemark, remarks]);
 
   useEffect(() => {
     const warnBeforeLeave = (event) => {

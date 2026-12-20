@@ -30,10 +30,10 @@ function SearchParamsProbe() {
   return <output data-testid="search-params">{params.toString()}</output>;
 }
 
-function renderReportsPage() {
+function renderReportsPage(role = 'bhw') {
   return render(
     <MemoryRouter initialEntries={['/reports?period=month&month=2026-05']}>
-      <AuthContext.Provider value={{ user: { user_id: 7, full_name: 'Report Tester', role: 'bhw' } }}>
+      <AuthContext.Provider value={{ user: { user_id: 7, full_name: 'Report Tester', role } }}>
         <ReportsPage />
         <SearchParamsProbe />
       </AuthContext.Provider>
@@ -71,6 +71,20 @@ describe('ReportsPage', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Reporting period' }), { target: { value: 'quarter' } });
     expect(await screen.findByRole('combobox', { name: 'Quarter' })).toBeInTheDocument();
     expect(screen.getByTestId('search-params')).toHaveTextContent('period=quarter');
+  });
+
+  test('makes report remarks and general note read-only for barangay officials', async () => {
+    renderReportsPage('official');
+
+    const indicatorRemarks = await screen.findAllByRole('textbox', { name: /Remarks for/ });
+    const generalNote = screen.getByRole('textbox', { name: 'General note' });
+    expect(indicatorRemarks.length).toBeGreaterThan(0);
+    [...indicatorRemarks, generalNote].forEach((input) => expect(input).toHaveAttribute('readonly'));
+
+    fireEvent.change(indicatorRemarks[0], { target: { value: 'Official remark attempt' } });
+    fireEvent.change(generalNote, { target: { value: 'Official note attempt' } });
+    await new Promise((resolve) => window.setTimeout(resolve, 900));
+    expect(api.put).not.toHaveBeenCalled();
   });
 
   test('hides the jurisdiction placeholder when report metadata has no configured area', async () => {

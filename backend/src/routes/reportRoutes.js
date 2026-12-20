@@ -21,7 +21,7 @@ router.get('/fhsis/remarks', authenticateToken, authorizeRole(['bhw', 'official'
 router.put(
   '/fhsis/remarks',
   authenticateToken,
-  authorizeRole(['bhw', 'official']),
+  authorizeRole(['bhw']),
   createIdempotencyMiddleware('report_remarks', 'report_remarks', { atomic: true }),
   saveFhsisRemark
 );
